@@ -15,7 +15,7 @@ const EMOTE_KEY: &str = "emoteKey";
 const OLD_EMOTE_LINE: &str = "key_key.emote";
 
 /// The minimap's sizes in GUI pixels, and its zooms in blocks per pixel.
-pub const MINIMAP_SIZES: [(u8, &str); 3] = [(64, "Small"), (96, "Medium"), (128, "Large")];
+pub const MINIMAP_SIZES: [(u8, &str); 3] = [(64, "小"), (96, "中"), (128, "大")];
 pub const MINIMAP_ZOOMS: [f32; 4] = [0.5, 1.0, 2.0, 4.0];
 
 /// A screen corner for an overlay.
@@ -501,9 +501,9 @@ impl Cps {
     }
 }
 /// Two players sharing a window (`splitscreen_two`): halves this way.
-pub const SPLIT_TWO: [&str; 3] = ["Auto", "Side by side", "Top and bottom"];
+pub const SPLIT_TWO: [&str; 3] = ["Auto", "左右并排", "上下排列"];
 /// Three players sharing a window (`splitscreen_three`).
-pub const SPLIT_THREE: [&str; 3] = ["One wide on top", "One tall on the left", "Side by side"];
+pub const SPLIT_THREE: [&str; 3] = ["上方一个宽屏", "左侧一个高屏", "左右并排"];
 
 /// The settings the Extras page shows, one per row.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

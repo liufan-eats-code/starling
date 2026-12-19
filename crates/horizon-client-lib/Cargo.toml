@@ -82,6 +82,10 @@ chrono = { version = "0.4.42", default-features = false, features = ["clock", "s
 flate2 = { version = "1.1.10", default-features = false, features = ["zlib-rs", "runtime_detection"] }
 # The network threads of a server's players: epoll, kqueue or Windows' AFD (lan/io_pool.rs).
 mio = { version = "1.2.4", features = ["os-poll", "net"] }
+# Dual-stack LAN listener (IPV6_V6ONLY=0) so "Open to LAN" takes IPv4 and IPv6 on one port
+# (lan/mod.rs), and this machine's global IPv6 addresses for the chat hint.
+socket2 = { version = "0.6", features = ["all"] }
+if-addrs = "0.15"
 # Shared chunk frames are found by one keyed 128-bit hash of their body (lan/conn.rs SharedFrames).
 xxhash-rust = { version = "0.8.19", features = ["xxh3"] }
 # Opt-in data collection: the game keeps, the launcher sends (docs/telemetry.md).

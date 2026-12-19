@@ -234,21 +234,20 @@ impl Login {
     pub fn copy_code(&mut self) {
         if let Some(SignInState::Code(code)) = &self.state {
             self.message = if crate::ha_launcher::platform::copy_login_code(&code.user_code) {
-                "Code copied. Paste it on the Microsoft page.".into()
+                "代码已复制，请粘贴到 Microsoft 页面。".into()
             } else {
-                "Could not copy the code. Try again.".into()
+                "无法复制代码，请重试。".into()
             };
         }
     }
     pub fn open_link(&mut self) {
         if let Some(SignInState::Code(code)) = &self.state {
-            let mut url = url::Url::parse(&code.verification_uri).ok();
-            if let Some(uri) = &mut url {
-                uri.query_pairs_mut().append_pair("otc", &code.user_code);
-            }
-            let url = url
-                .map(String::from)
-                .unwrap_or_else(|| code.verification_uri.clone());
+            // The legacy MSA page needs the client_id beside the code, or approval ends in
+            // invalid_request; device_login_url builds that link.
+            let url = match account::client_id() {
+                Some(client_id) => starling_account::device_login_url(&code.user_code, &client_id),
+                None => code.verification_uri.clone(),
+            };
             self.copy_code();
             if let Err(e) = crate::ha_launcher::platform::open_login_url(&url) {
                 self.message = e;

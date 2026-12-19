@@ -160,8 +160,9 @@ controllers = ["horizon-client-lib/controllers", "dep:gilrs", "dep:horizon-duals
 # client is best effort: CI builds only the default.
 horizon-extras = ["horizon-client-render/horizon-extras", "friends"]
 # Play with Friends: sharing a world behind an invite code (game/friends.rs). Joining one is
-# horizon-friends' `game` side, which horizon-official registers (`horizon_hooks::tunnel`).
-friends = ["dep:horizon-friends"]
+# horizon-friends' `game` side, which horizon-official registers (`horizon_hooks::tunnel`);
+# on Android the game registers it itself (android.rs), so the feature opens `game` too.
+friends = ["dep:horizon-friends", "horizon-friends/game"]
 # Records the call sites of mob random draws (`mob_ai_probe` traces).
 rng-trace = ["horizon-core/rng-trace", "horizon-client-lib/rng-trace"]
 # Rust's allocations go to the system heap instead of mimalloc, where heap profilers that replace

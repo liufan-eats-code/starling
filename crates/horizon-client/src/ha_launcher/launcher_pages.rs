@@ -19,6 +19,44 @@ thread_local! {
     static SLIDER_TRACK_TARGETS: std::cell::RefCell<Vec<([f32; 4], Action, f32, f32)>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
+/// 联机中继设置框的状态：编辑中借用 catalog.query 作输入缓冲（catalog.edit 对
+/// 未知字段写 query），编辑结束时在设置页绘制里提交到游戏目录 horizon.txt 的
+/// friendsRelay（net.rs 读它）；cache 免得每帧读文件，键是游戏目录（切档案即失效）。
+thread_local! {
+    static RELAY_EDITING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    static RELAY_CACHE: std::cell::RefCell<Option<(std::path::PathBuf, String)>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// 当前档案已保存的联机中继（horizon.txt 的 friendsRelay），未设置为空串。
+fn relay_saved(game_home: &std::path::Path) -> String {
+    RELAY_CACHE.with(|cache| {
+        let mut cache = cache.borrow_mut();
+        if let Some((dir, value)) = &*cache
+            && dir == game_home
+        {
+            return value.clone();
+        }
+        let value =
+            horizon_client::ui_theme::preference(game_home, "friendsRelay").unwrap_or_default();
+        *cache = Some((game_home.to_path_buf(), value.clone()));
+        value
+    })
+}
+
+/// 提交中继输入：空串删除 friendsRelay（回退默认/直连），并刷新缓存。
+fn relay_commit(game_home: &std::path::Path, value: &str) {
+    let value = value.trim();
+    horizon_client::ui_theme::set_preference(
+        game_home,
+        "friendsRelay",
+        (!value.is_empty()).then_some(value),
+    );
+    RELAY_CACHE.with(|cache| {
+        *cache.borrow_mut() = Some((game_home.to_path_buf(), value.to_owned()));
+    });
+}
+
 /// Centralized dynamic theme accessors backed by `crate::ha_launcher::client::ui_theme::active_theme()`.
 #[inline]
 fn my3_bg() -> u32 {
@@ -4121,17 +4159,30 @@ impl Launcher {
                 ui.set_clip(None);
             }
             SettingsCategory::Launcher => {
+                // 中继编辑刚结束（回车/关闭键盘）：把借用的 query 缓冲提交落盘。
+                if RELAY_EDITING.get() && self.catalog.editing != Some("relay") {
+                    RELAY_EDITING.set(false);
+                    let game_home = self.catalog.config.game_home(&self.home);
+                    relay_commit(&game_home, &self.catalog.query.clone());
+                    self.catalog.query.clear();
+                    self.catalog.status = "联机中继已保存。".into();
+                }
                 let c = &self.catalog.config;
-                let count = 13;
+                let count = 14;
                 let extra_ime = if ime_top_dp.is_some() { 180.0 } else { 0.0 };
                 let max_scroll =
                     (count as f32 * step_y + extra_ime - (list_bottom - list_top)).max(0.0);
-                if self.catalog.editing == Some("server")
+                if matches!(self.catalog.editing, Some("server" | "relay"))
                     && let Some(ime_y) = ime_top_dp
                 {
-                    let server_y = list_top + 11.0 * step_y - self.catalog.scroll;
+                    let row = if self.catalog.editing == Some("relay") {
+                        12.0
+                    } else {
+                        11.0
+                    };
+                    let server_y = list_top + row * step_y - self.catalog.scroll;
                     if server_y + card_h > ime_y - 12.0 {
-                        self.catalog.scroll = (list_top + 11.0 * step_y + card_h - (ime_y - 16.0))
+                        self.catalog.scroll = (list_top + row * step_y + card_h - (ime_y - 16.0))
                             .clamp(0.0, max_scroll);
                     }
                 }
@@ -4157,9 +4208,19 @@ impl Launcher {
                 } else {
                     c.server.clone()
                 };
+                let relay_value = if self.catalog.editing == Some("relay") {
+                    self.catalog.query.clone()
+                } else {
+                    relay_saved(&c.game_home(&self.home))
+                };
+                let relay_str = if relay_value.is_empty() {
+                    "未设置 / 点按填写".to_owned()
+                } else {
+                    relay_value.clone()
+                };
                 let game_anim_off = c.disable_game_animations || touch_cfg.disable_game_animations;
 
-                let rows: [(&str, &str, SettingControl<'_>); 13] = [
+                let rows: [(&str, &str, SettingControl<'_>); 14] = [
                     (
                         "APPEARANCE, DPI SCALING & MOTION",
                         "Material 3 Expressive theme studio, adaptive phone DPI scaling & animation toggles",
@@ -4231,6 +4292,17 @@ impl Launcher {
                             hint: &server_str,
                             active: self.catalog.editing == Some("server"),
                             action: Action::Field("server"),
+                        },
+                    ),
+                    (
+                        "联机中继（可选）",
+                        "好友邀请走的中继地址，留空则直连或用默认中继",
+                        SettingControl::TextField {
+                            label: "RELAY",
+                            value: &relay_value,
+                            hint: &relay_str,
+                            active: self.catalog.editing == Some("relay"),
+                            action: Action::Field("relay"),
                         },
                     ),
                     (
@@ -6263,6 +6335,16 @@ impl Launcher {
                     } else {
                         crate::ha_launcher::platform::show(value);
                     }
+                    return Ok(());
+                }
+                if name == "relay" {
+                    // 中继值不在 config 里（在游戏目录 horizon.txt）：读现值进
+                    // query 缓冲供 catalog.edit 输入，提交在设置页绘制里完成。
+                    let game_home = self.catalog.config.game_home(&self.home);
+                    self.catalog.query = relay_saved(&game_home);
+                    RELAY_EDITING.set(true);
+                    self.catalog.editing = Some(name);
+                    crate::ha_launcher::platform::show(&self.catalog.query.clone());
                     return Ok(());
                 }
                 if name == "render_scale" {

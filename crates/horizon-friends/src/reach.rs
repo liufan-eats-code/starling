@@ -235,25 +235,21 @@ impl Reach {
         match self.verdict() {
             Verdict::Mapped(method) => {
                 let at = self.mapped_endpoint().map(|a| format!(" ({a})")).unwrap_or_default();
-                format!("Friends anywhere can join: your router opened the port with {method}{at}.")
+                format!("任何地方的朋友都可以加入：你的路由器已通过 {method} 打开端口{at}。")
             }
             Verdict::Public => format!(
-                "Friends anywhere can join: this computer has a public address (TCP port {} must not be blocked by a firewall).",
+                "任何地方的朋友都可以加入：此电脑有公网地址（TCP 端口 {} 不能被防火墙拦截）。",
                 self.port
             ),
-            Verdict::LocalOnly { cgnat: true } => "Friends on your network or VPN can join. From the internet they can't: \
-                 your router is itself behind another NAT (your provider's carrier-grade NAT, CGNAT, or a second router), \
-                 so opening its port isn't enough. Use a relay or a VPN such as Tailscale or ZeroTier."
+            Verdict::LocalOnly { cgnat: true } => "你所在网络或 VPN 内的朋友可以加入。互联网上的朋友无法加入：你的路由器本身位于另一层 NAT 之后（运营商级 NAT/CGNAT，或第二台路由器），仅开放其端口不够。请使用中继，或 Tailscale、ZeroTier 等 VPN。"
                 .to_owned(),
             Verdict::LocalOnly { cgnat: false } => {
                 let forward = match self.lan_ip() {
-                    Some(ip) => format!("forward TCP port {} to {ip}", self.port),
-                    None => format!("forward TCP port {}", self.port),
+                    Some(ip) => format!("将 TCP 端口 {} 转发到 {ip}", self.port),
+                    None => format!("转发 TCP 端口 {}", self.port),
                 };
                 format!(
-                    "Friends on your network or VPN can join. For friends on the internet: turn on UPnP on your router, \
-                     or {forward}, or use a relay, or a VPN such as Tailscale or ZeroTier (the code already holds \
-                     your VPN address)."
+                    "你所在网络或 VPN 内的朋友可以加入。对于互联网上的朋友：请在路由器上开启 UPnP，或{forward}，或使用中继，或使用 Tailscale、ZeroTier 等 VPN（代码中已包含你的 VPN 地址）。"
                 )
             }
         }
@@ -300,7 +296,7 @@ mod tests {
         assert_eq!(r.verdict(), Verdict::LocalOnly { cgnat: false });
         let s = r.summary();
         assert!(
-            s.contains("forward TCP port 25580 to 192.168.1.20") && s.contains("Tailscale"),
+            s.contains("将 TCP 端口 25580 转发到 192.168.1.20") && s.contains("Tailscale"),
             "{s}"
         );
     }
@@ -321,7 +317,7 @@ mod tests {
         for public in [None, Some("203.0.113.5")] {
             let mut r = reach(public, &["192.168.1.20", "2001:4860:4860::8888"]);
             assert_eq!(r.verdict(), Verdict::Public);
-            assert!(r.summary().contains("firewall"));
+            assert!(r.summary().contains("防火墙"));
             assert!(
                 r.endpoints()
                     .contains(&"[2001:4860:4860::8888]:25580".parse().unwrap())

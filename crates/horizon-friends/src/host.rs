@@ -338,7 +338,7 @@ fn share(shared: Arc<Shared>, port: u16) {
     {
         let mut s = shared.state.lock().unwrap();
         s.summary = if config.path == PathMode::RelayOnly {
-            "Friends join through the relay only.".into()
+            "朋友只能通过中继加入。".into()
         } else {
             reach.summary()
         };
@@ -578,7 +578,7 @@ fn run_relay(shared: Arc<Shared>, relay: String) {
                     break;
                 }
                 shared.state.lock().unwrap().relay_problem =
-                    Some(format!("Couldn't reach the relay {relay}: {e}"));
+                    Some(format!("无法连接中继 {relay}：{e}"));
                 shared.publish(None);
                 let until = Instant::now() + backoff;
                 while Instant::now() < until && !shared.stopped() {

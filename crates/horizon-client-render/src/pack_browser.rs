@@ -124,7 +124,7 @@ pub fn parse_search(body: &str) -> Result<Vec<Hit>, String> {
     let hits = value
         .get("hits")
         .and_then(|h| h.as_array())
-        .ok_or("the reply has no hits")?;
+        .ok_or("响应中没有结果")?;
     Ok(hits
         .iter()
         .filter_map(|hit| {
@@ -156,7 +156,7 @@ pub fn parse_search(body: &str) -> Result<Vec<Hit>, String> {
 /// SHA-1 the index states for it.
 pub fn parse_version_file(body: &str) -> Result<(String, String, Option<String>), String> {
     let value: serde_json::Value = serde_json::from_str(body).map_err(|e| e.to_string())?;
-    let versions = value.as_array().ok_or("the reply is not a version list")?;
+    let versions = value.as_array().ok_or("响应不是版本列表")?;
     for version in versions {
         let Some(files) = version.get("files").and_then(|f| f.as_array()) else {
             continue;
@@ -180,7 +180,7 @@ pub fn parse_version_file(body: &str) -> Result<(String, String, Option<String>)
             .map(str::to_owned);
         return Ok((url.to_owned(), name.to_owned(), sha1));
     }
-    Err("no version of this pack names this game version".into())
+    Err("该资源包没有适用于此游戏版本的版本".into())
 }
 
 /// A file name safe to write into the packs folder: Modrinth's own name with
@@ -425,7 +425,7 @@ fn download_pack(versions: &str, dir: &Path) -> Message {
         let found = sha1_hex(&body);
         if !found.eq_ignore_ascii_case(expected) {
             return Message::Failed(format!(
-                "the download did not match its checksum ({found} for {expected})"
+                "下载文件校验和不匹配（得到 {found}，预期 {expected}）"
             ));
         }
     }
@@ -434,7 +434,7 @@ fn download_pack(versions: &str, dir: &Path) -> Message {
         return Message::Failed(e.to_string());
     }
     let Some(path) = free_path(dir, &name) else {
-        return Message::Failed(format!("{name}: every numbered name is taken"));
+        return Message::Failed(format!("{name}：所有编号名称都已被占用"));
     };
     // Written beside the pack and renamed, so a pack list never sees a
     // half-written zip.
@@ -465,7 +465,7 @@ fn https_only(url: &str) -> Result<(), String> {
     if url.starts_with("https://") {
         Ok(())
     } else {
-        Err(format!("{url} is not an https address"))
+        Err(format!("{url} 不是 https 地址"))
     }
 }
 
@@ -492,7 +492,7 @@ fn get_bytes(url: &str, max: usize) -> Result<Vec<u8>, String> {
         .read_to_end(&mut body)
         .map_err(|e| e.to_string())?;
     if body.len() > max {
-        return Err(format!("{url} is larger than {max} bytes"));
+        return Err(format!("{url} 超过 {max} 字节"));
     }
     Ok(body)
 }

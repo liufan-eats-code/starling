@@ -32,7 +32,7 @@ fn valid(name: &str) -> io::Result<()> {
     } else {
         Err(io::Error::new(
             io::ErrorKind::InvalidInput,
-            "Invalid offline profile name",
+            "离线档案名无效",
         ))
     }
 }
@@ -53,7 +53,7 @@ pub fn restore(root: &Path, name: &str) -> io::Result<()> {
         if entry.file_type()?.is_dir() && old != name && old.eq_ignore_ascii_case(name) {
             return Err(io::Error::new(
                 io::ErrorKind::AlreadyExists,
-                format!("Use the existing spelling: {old}"),
+                format!("请使用已有拼写：{old}"),
             ));
         }
     }

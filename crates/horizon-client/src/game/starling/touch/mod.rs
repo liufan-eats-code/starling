@@ -418,14 +418,14 @@ pub(super) fn draw_editor(
             Chip::Smaller => "-",
             Chip::Bigger => "+",
             Chip::Visibility => match shown {
-                Some(Show::Ghost) => "Ghost",
+                Some(Show::Ghost) => "幽灵",
                 Some(Show::Off) => "Off",
                 _ => "On",
             },
             Chip::Sneak => config.sneak.label(),
             Chip::Anchor if config.fixed_stick => "Fixed",
-            Chip::Anchor => "Float",
-            Chip::Delete => "Del",
+            Chip::Anchor => "浮动",
+            Chip::Delete => "删除",
         };
         label(ui, c, r, text, ink(1.0));
     }
@@ -462,7 +462,7 @@ pub(super) fn draw_editor(
         (x0 + x1) / 2.0 / d,
         (y - 0.75 * u) / d,
         ink(1.0),
-        &format!("Opacity ({whose}): {:.0}%", value * 100.0),
+        &format!("不透明度（{whose}）：{:.0}%", value * 100.0),
     );
     for (action, c, r) in LayoutEditor::bar(w, h) {
         let fill = match action {
@@ -484,17 +484,17 @@ pub(super) fn draw_editor(
             // stick moves as the keys.
             EditorAction::Movement => match config.dpad {
                 Some(true) => "D-pad",
-                Some(false) => "Stick",
+                Some(false) => "摇杆",
                 None => "Auto",
             },
             // What a tap and a press act on: what is touched, or the crosshair's.
             EditorAction::Interact => config.interact.label(),
-            EditorAction::Vibrate if config.vibrate => "Vib on",
-            EditorAction::Vibrate => "Vib off",
-            EditorAction::Gyro if config.gyro => "Gyro on",
-            EditorAction::Gyro => "Gyro off",
-            EditorAction::ThreeFingers if config.three_fingers => "3-tap on",
-            EditorAction::ThreeFingers => "3-tap off",
+            EditorAction::Vibrate if config.vibrate => "振动开",
+            EditorAction::Vibrate => "振动关",
+            EditorAction::Gyro if config.gyro => "陀螺仪开",
+            EditorAction::Gyro => "陀螺仪关",
+            EditorAction::ThreeFingers if config.three_fingers => "三指点按开",
+            EditorAction::ThreeFingers => "三指点按关",
         };
         label(ui, c, r, text, ink(1.0));
     }
@@ -1694,7 +1694,7 @@ impl Game<'_> {
                         if other {
                             touch::FUNCTION_KEYS[i]
                         } else {
-                            touch::DEBUG_COMBOS.get(i).map_or("F keys", |c| c.1)
+                            touch::DEBUG_COMBOS.get(i).map_or("F 功能键", |c| c.1)
                         },
                         ink(1.0),
                     );
@@ -2041,7 +2041,7 @@ impl Game<'_> {
         if horizon_client::platform::pick_file() {
             self.touch.import_image = Some(id);
         } else {
-            self.imports.say_failed("No file picker opened".into());
+            self.imports.say_failed("未能打开文件选择器".into());
         }
     }
 
@@ -2064,7 +2064,7 @@ impl Game<'_> {
             Ok((w, h, pixels)) => {
                 self.ui.options.import_button_image(w, h, &pixels);
                 self.imports
-                    .say("Picture imported", "On the canvas: Done keeps it".into());
+                    .say("图片已导入", "已放到画布上：点完成保留".into());
             }
             Err(e) => self.imports.say_failed(e),
         }

@@ -201,6 +201,11 @@ public class StarlingActivity extends NativeActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         StartupRecovery.begin(this);
+        // Terracotta online play remembers this activity for its VPN authorization page
+        // (TerracottaManager.attach). This activity only ever runs as GameActivity in the
+        // game process - the launcher is LauncherActivity in a process of its own - and
+        // attach does not initialize Terracotta, which waits for the first room.
+        TerracottaManager.attach(this);
         loadGame();
         // Before super.onCreate starts the game's thread, which reads it first thing.
         onStorage(sharedFolder(this));
@@ -484,6 +489,10 @@ public class StarlingActivity extends NativeActivity {
         } else if (requestCode == PICK_HORIZON && resultCode == RESULT_OK && data != null
                 && data.getData() != null) {
             HorizonImport.start(this, data.getData());
+        } else if (requestCode == TerracottaManager.REQUEST_VPN) {
+            // The system VPN authorization page answered (TerracottaManager.requestStart):
+            // a start stashed behind it runs now, or is dropped as refused.
+            TerracottaManager.onVpnPermissionResult(resultCode == RESULT_OK);
         } else if (requestCode == PICK_DOCUMENT) {
             nativeDocumentResult(requestCode, resultCode,
                     data == null || data.getData() == null ? null : data.getData().toString());
@@ -580,7 +589,7 @@ public class StarlingActivity extends NativeActivity {
 
     /** Android's permission for each of build.json's (native_mod_permissions.py), and its words. */
     private static final String[][] MOD_PERMISSION_NAMES = {
-        {"microphone", Manifest.permission.RECORD_AUDIO, "the microphone"},
+        {"microphone", Manifest.permission.RECORD_AUDIO, "麦克风"},
     };
 
     /** Asked once a run, on the first frame (firstFrame may come twice). */
@@ -610,23 +619,21 @@ public class StarlingActivity extends NativeActivity {
             if (said.length() > 0) {
                 said.append('\n');
             }
-            said.append(modNames(mods)).append(mods.size() == 1 ? " wants " : " want ")
-                    .append(known[2]).append('.');
+            said.append(modNames(mods)).append(" 需要使用").append(known[2]).append('。');
         }
         if (missing.isEmpty()) {
             return;
         }
         new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-                .setTitle("A native mod needs a permission")
-                .setMessage(said + "\n\nAndroid asks you next. You can change it later in the "
-                        + "app's settings.")
-                .setPositiveButton("Continue", new DialogInterface.OnClickListener() {
+                .setTitle("原生模组需要一项权限")
+                .setMessage(said + "\n\n接下来 Android 会向你确认。之后也可以在应用设置中更改。")
+                .setPositiveButton("继续", new DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(DialogInterface dialog, int which) {
                         requestPermissions(missing.toArray(new String[0]), MOD_PERMISSIONS);
                     }
                 })
-                .setNegativeButton("Not now", new DialogInterface.OnClickListener() {
+                .setNegativeButton("暂不", new DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(DialogInterface dialog, int which) {
                         NativeMods.declinePermissions(modBuild);
@@ -672,7 +679,7 @@ public class StarlingActivity extends NativeActivity {
         frame.setPadding(side, 0, side, 0);
         frame.addView(address);
 
-        String warning = "WE TAKE NO RESPONSIBILITY FOR OTHER BUILD SERVERS";
+        String warning = "使用其他构建服务器的后果由你自行承担";
         SpannableStringBuilder message = new SpannableStringBuilder(warning);
         message.setSpan(new ForegroundColorSpan(0xFFFF5252), 0, warning.length(),
                 Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
@@ -680,15 +687,13 @@ public class StarlingActivity extends NativeActivity {
                 Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         message.setSpan(new StyleSpan(Typeface.BOLD), 0, warning.length(),
                 Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        message.append("\n\nThe game another server sends back runs inside Starling with full "
-                + "access, including your worlds and your signed-in account. Only use a server you "
-                + "run yourself or fully trust. Your native mods are the only files sent to it.");
+        message.append("\n\n其他服务器返回的游戏将在 Starling 内以完整权限运行，包括访问你的世界和已登录的账号。只使用你自己搭建或完全信任的服务器。发送给它的只有你的原生模组文件。");
 
         new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-                .setTitle("Build server")
+                .setTitle("构建服务器")
                 .setMessage(message)
                 .setView(frame)
-                .setPositiveButton("Use this server", new DialogInterface.OnClickListener() {
+                .setPositiveButton("使用此服务器", new DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(DialogInterface dialog, int which) {
                         String typed = address.getText().toString();
@@ -696,18 +701,18 @@ public class StarlingActivity extends NativeActivity {
                             NativeMods.chooseBuildServer(StarlingActivity.this, typed);
                         } else {
                             Toast.makeText(StarlingActivity.this,
-                                    "That is not an https:// address. Nothing changed.",
+                                    "这不是 https:// 地址，未做任何更改。",
                                     Toast.LENGTH_LONG).show();
                         }
                     }
                 })
-                .setNeutralButton("Use Starling's", new DialogInterface.OnClickListener() {
+                .setNeutralButton("使用 Starling 的服务器", new DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(DialogInterface dialog, int which) {
                         NativeMods.chooseBuildServer(StarlingActivity.this, null);
                     }
                 })
-                .setNegativeButton("Cancel", null)
+                .setNegativeButton("取消", null)
                 .show();
     }
 
@@ -717,7 +722,7 @@ public class StarlingActivity extends NativeActivity {
         for (int i = 0; i < ids.size(); i++) {
             String id = ids.get(i);
             if (i > 0) {
-                names.append(i == ids.size() - 1 ? " and " : ", ");
+                names.append(i == ids.size() - 1 ? "和" : "、");
             }
             names.append(id.isEmpty() ? id : Character.toUpperCase(id.charAt(0)) + id.substring(1));
         }

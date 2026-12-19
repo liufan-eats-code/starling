@@ -203,7 +203,7 @@ fn a_registry_mod_already_there_under_another_name_is_installed() {
     let mut project = project(Kind::Mod, SourceId::Horizon, &[], &[]);
     project.id = "betterwitchhuts".into();
     let refused = starling_catalog::install(&project, false, &home, &|_, _| {}).unwrap_err();
-    assert!(refused.contains("already in the game folder"), "{refused}");
+    assert!(refused.contains("已在游戏文件夹中"), "{refused}");
     let entry = starling_catalog::remove(&home, &project).unwrap();
     assert_eq!(entry.file, "horizon-mods/betterwitchhuts-0.2.0.hmod");
     assert_eq!(

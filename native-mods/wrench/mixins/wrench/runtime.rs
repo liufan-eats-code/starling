@@ -11,8 +11,7 @@ use std::collections::BTreeMap;
 
 pub const ID: &str = "wrench";
 pub const VERSION: &str = "0.1.0";
-pub const DESCRIPTION: &str = "A stick turns blocks: a right click turns the block you aim at a \
-     quarter turn, a sneaking right click takes a machine apart. After Create's Wrench.";
+pub const DESCRIPTION: &str = "用木棍转动方块：右键将瞄准的方块转动四分之一圈，潜行右键拆解机器。仿机械动力（Create）的扳手。";
 
 /// The setting naming the wrench (an item id).
 pub const ITEM_SETTING: &str = "item";
@@ -211,6 +210,13 @@ pub fn next_item(item: &str) -> &'static str {
 }
 /// `minecraft:blaze_rod` as a button says it: "Blaze Rod".
 pub fn item_label(item: &str) -> String {
+    match item {
+        "minecraft:stick" => return "木棍".to_owned(),
+        "minecraft:blaze_rod" => return "烈焰棒".to_owned(),
+        "minecraft:breeze_rod" => return "旋风棒".to_owned(),
+        "minecraft:bone" => return "骨头".to_owned(),
+        _ => {}
+    }
     short(item)
         .split('_')
         .map(|w| {
@@ -329,7 +335,7 @@ mod tests {
         assert_eq!(wrench_item(None), "minecraft:stick");
         assert_eq!(wrench_item(Some("blaze_rod")), "minecraft:blaze_rod");
         assert_eq!(next_item("minecraft:bone"), "minecraft:stick");
-        assert_eq!(item_label("minecraft:breeze_rod"), "Breeze Rod");
+        assert_eq!(item_label("minecraft:breeze_rod"), "旋风棒");
         assert!(take_apart_on(None) && !take_apart_on(Some("off")));
     }
 }

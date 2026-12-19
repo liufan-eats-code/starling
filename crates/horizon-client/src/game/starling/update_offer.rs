@@ -111,10 +111,7 @@ fn download(
                 .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'))
     };
     if !ok(&release.name) || !release.url.starts_with("https://") {
-        return Err(format!(
-            "the release's APK is named oddly: {}",
-            release.name
-        ));
+        return Err(format!("该版本的 APK 命名异常：{}", release.name));
     }
     let dir = updates();
     let _ = std::fs::remove_dir_all(&dir);
@@ -156,7 +153,7 @@ fn download(
     let got: String = hash.finalize().iter().map(|b| format!("{b:02x}")).collect();
     if release.sha256.as_ref().is_some_and(|want| *want != got) || done == 0 {
         let _ = std::fs::remove_file(&part);
-        return Err("The download came out damaged. Try again.".into());
+        return Err("下载文件已损坏，请重试。".into());
     }
     std::fs::rename(&part, dir.join(&release.name)).map_err(|e| e.to_string())?;
     Ok(release.name.clone())
@@ -221,7 +218,7 @@ impl Game<'_> {
         {
             offer.stage = Some(match result {
                 Ok(name) if crate::android::install_update(&name) => Stage::Installing,
-                Ok(_) => Stage::Failed("Android has no installer that takes the update.".into()),
+                Ok(_) => Stage::Failed("Android 没有可安装此更新的安装程序。".into()),
                 Err(e) => Stage::Failed(e),
             });
         }
@@ -264,31 +261,27 @@ impl Game<'_> {
         let version = &release.version;
         let (title, body, buttons): (String, String, &[&str]) = match &stage {
             Stage::Ask => (
-                format!("Starling {version} is out"),
+                format!("Starling {version} 已发布"),
                 format!(
                     "Update now? Starling downloads it ({} MB) and Android installs it over this \
                      one: your worlds and settings stay.",
                     mb(release.size)
                 ),
-                &["Update", "Tomorrow", "No"],
+                &["更新", "明天再说", "否"],
             ),
             Stage::Downloading => (
-                format!("Downloading Starling {version}"),
+                format!("正在下载 Starling {version}"),
                 format!("{} of {} MB", mb(done), mb(total)),
                 &["Cancel"],
             ),
             Stage::Installing => (
-                format!("Install Starling {version}"),
+                format!("安装 Starling {version}"),
                 "Android asks to install the update (the first time, to allow installs from \
                  Starling). Once it is in, open Starling again."
                     .into(),
                 &["Install", "Later"],
             ),
-            Stage::Failed(e) => (
-                "The update did not download".into(),
-                e.clone(),
-                &["Try again", "Later"],
-            ),
+            Stage::Failed(e) => ("更新下载失败".into(), e.clone(), &["Try again", "Later"]),
         };
         let mut ui = Ui::new(&self.gui.atlas, batch, (-1.0, -1.0));
         let (w, h) = (ui.w, ui.h);
@@ -442,9 +435,8 @@ impl Game<'_> {
                 if let Some(release) = release
                     && !crate::android::install_update(&release.name)
                 {
-                    offer.stage = Some(Stage::Failed(
-                        "Android has no installer that takes the update.".into(),
-                    ));
+                    offer.stage =
+                        Some(Stage::Failed("Android 没有可安装此更新的安装程序。".into()));
                 }
             }
             // Cancel, No, Later: asked again at the next start.

@@ -315,7 +315,7 @@ impl Default for Settings {
             toggle_crouch: false,
             toggle_sprint: false,
             auto_jump: false,
-            language: "en_us".into(),
+            language: "zh_cn".into(),
             force_unicode: false,
             japanese_glyphs: false,
             chat_visibility: 0,
@@ -462,6 +462,16 @@ impl Settings {
                 ..Self::default()
             },
         };
+        // 汉化版：首次运行把默认语言迁到简体中文；之后玩家自己选的语言（包括英语）保留。
+        if let Some(dir) = path.parent() {
+            let marker = dir.join(".starling-lang-zh-v1");
+            if !marker.exists() {
+                if settings.language == "en_us" {
+                    settings.language = "zh_cn".into();
+                }
+                let _ = fs::write(&marker, "zh_cn\n");
+            }
+        }
         // Horizon's own key bindings live in horizon-extras.txt, not in options.txt.
         let emote = settings.extras.emote_key.clone();
         settings.keys.set("key.emote", &emote);

@@ -151,7 +151,7 @@ impl Game<'_> {
         let broken = self.with_level(|b, level, ticks| b.destroy_block(level, ticks, at, drop));
         let _ = self.process_level_events();
         if !broken {
-            self.wr_tell("That can't be taken apart right now");
+            self.wr_tell("现在无法拆解这个方块");
         }
         broken
     }
@@ -178,11 +178,8 @@ impl Game<'_> {
                 .as_deref(),
         );
         vec![
-            format!("Wrench: {}", wr::item_label(&item)),
-            format!(
-                "Sneak takes machines apart: {}",
-                if apart { "ON" } else { "OFF" }
-            ),
+            format!("扳手物品：{}", wr::item_label(&item)),
+            format!("潜行拆解机器：{}", if apart { "开" } else { "关" }),
         ]
     }
     /// A click on the page: the next wrench item, or taking apart on or off.

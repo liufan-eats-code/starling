@@ -788,6 +788,14 @@ impl Lan {
     /// The socket [`Lan::listen`] accepts on, bound ahead so that a failure
     /// can be reported before the hub is at hand.
     pub fn bind(address: Option<std::net::IpAddr>, port: u16) -> io::Result<TcpListener> {
+        // 默认（未指定地址、非测试回环）双栈监听：一个端口同时接 IPv4 与 IPv6，
+        // 朋友可填房主的公网 IPv6 直连；双栈失败（无 IPv6 的环境）回退 IPv4。
+        if address.is_none() && !test_loopback() {
+            if let Ok(listener) = dual_stack_bind(port) {
+                listener.set_nonblocking(true)?;
+                return Ok(listener);
+            }
+        }
         let bind = address.unwrap_or_else(|| {
             if test_loopback() {
                 std::net::Ipv4Addr::LOCALHOST.into()
@@ -1053,6 +1061,9 @@ fn accept_loop(listener: TcpListener, shared: Arc<Shared>, stop: &AtomicBool) {
     while !shared.stop.load(Ordering::Relaxed) && !stop.load(Ordering::Relaxed) {
         match listener.accept() {
             Ok((stream, addr)) => {
+                // 双栈 socket 上 IPv4 客人以 ::ffff:a.b.c.d 到达，归一成 v4，
+                // IP 封禁与每地址配额与纯 IPv4 时一致。
+                let addr = normalize_peer(addr);
                 // A thread a connection, where vanilla's Netty has a few for all: past the players
                 // the server takes and [`SPARE_CONNECTIONS`] more (logins, server-list pings), a
                 // new one is closed at once, so that a flood of sockets can't use up the threads a
@@ -1086,16 +1097,115 @@ fn handle(stream: TcpStream, addr: SocketAddr, counted: Counted) {
     }
 }
 
-/// HttpUtil.getAvailablePort: a free local port.
+/// HttpUtil.getAvailablePort: a free local port. 探的端口与 [`Lan::bind`] 同为双栈，
+/// 免得探到一个 IPv6 上已被占用的端口。
 pub fn available_port() -> u16 {
-    let bind = if cfg!(test) || test_loopback() {
-        "127.0.0.1"
-    } else {
-        "0.0.0.0"
-    };
-    TcpListener::bind((bind, 0))
+    if cfg!(test) || test_loopback() {
+        return TcpListener::bind(("127.0.0.1", 0))
+            .and_then(|l| l.local_addr())
+            .map_or(25565, |a| a.port());
+    }
+    dual_stack_bind(0)
+        .or_else(|_| TcpListener::bind(("0.0.0.0", 0)))
         .and_then(|l| l.local_addr())
         .map_or(25565, |a| a.port())
+}
+
+/// `[::]:port` with `IPV6_V6ONLY=0`: one socket taking IPv4 and IPv6.
+fn dual_stack_bind(port: u16) -> io::Result<TcpListener> {
+    let socket = socket2::Socket::new(
+        socket2::Domain::IPV6,
+        socket2::Type::STREAM,
+        Some(socket2::Protocol::TCP),
+    )?;
+    socket.set_only_v6(false)?;
+    // 与 std 的 TcpListener::bind 一致（Windows 除外 std 也设 SO_REUSEADDR）。
+    #[cfg(not(windows))]
+    socket.set_reuse_address(true)?;
+    let addr = std::net::SocketAddr::from((std::net::Ipv6Addr::UNSPECIFIED, port));
+    socket.bind(&addr.into())?;
+    socket.listen(128)?;
+    Ok(socket.into())
+}
+
+/// `::ffff:a.b.c.d`（双栈 socket 上的 IPv4 客人）归一成 `a.b.c.d`。
+fn normalize_peer(addr: SocketAddr) -> SocketAddr {
+    match addr {
+        SocketAddr::V6(v6) => match v6.ip().to_ipv4_mapped() {
+            Some(v4) => SocketAddr::from((v4, v6.port())),
+            None => addr,
+        },
+        SocketAddr::V4(_) => addr,
+    }
+}
+
+/// 是否公网 IPv6（global unicast 2000::/3，排除文档段 2001:db8::/32）：
+/// link-local、ULA、回环都不算，朋友在外网连不进来。
+fn is_global_ipv6(ip: &std::net::Ipv6Addr) -> bool {
+    let seg = ip.segments();
+    seg[0] & 0xe000 == 0x2000 && !(seg[0] == 0x2001 && seg[1] == 0x0db8)
+}
+
+/// 本机全部公网 IPv6（去重，保持接口枚举顺序）。开房间后发到聊天栏，
+/// 朋友填 `[地址]:端口` 即可直连，不走中继。
+pub fn global_ipv6s() -> Vec<std::net::Ipv6Addr> {
+    let mut out: Vec<std::net::Ipv6Addr> = Vec::new();
+    if let Ok(ifaces) = if_addrs::get_if_addrs() {
+        for iface in ifaces {
+            if let std::net::IpAddr::V6(ip) = iface.ip()
+                && is_global_ipv6(&ip)
+                && !out.contains(&ip)
+            {
+                out.push(ip);
+            }
+        }
+    }
+    out
+}
+
+/// 第一条 IPv6 直连地址 `[地址]:端口`（开房间时自动复制用），无公网 IPv6 时 None。
+pub fn ipv6_first_address(port: u16) -> Option<String> {
+    global_ipv6s().first().map(|ip| format!("[{ip}]:{port}"))
+}
+
+/// 开房间后的聊天栏提示，每条一行：前缀白色、地址绿色可点复制
+/// （`ClickEvent::CopyToClipboard`）；多个公网 IPv6 全部列出并编号，
+/// 末尾一行灰色提示。无公网 IPv6 时为空。调用方逐行 `system_message`，
+/// 并把 [`ipv6_first_address`] 自动复制到剪贴板。
+pub fn ipv6_hints(port: u16) -> Vec<crate::text::Text> {
+    use crate::text::{self, ClickEvent, Style, Text};
+    let addrs = global_ipv6s();
+    let many = addrs.len() > 1;
+    let mut lines: Vec<Text> = addrs
+        .iter()
+        .enumerate()
+        .map(|(i, ip)| {
+            let shown = format!("[{ip}]:{port}");
+            let prefix = if many {
+                format!("IPv6 直连 {}：", i + 1)
+            } else {
+                "IPv6 直连：".to_owned()
+            };
+            Text::colored(prefix, text::WHITE).append(Text::styled(
+                shown.clone(),
+                Style {
+                    click: Some(ClickEvent::CopyToClipboard(shown)),
+                    hover: Some(std::sync::Arc::new(Text::translate("chat.copy.click", &[]))),
+                    ..Style::color(text::GREEN)
+                },
+            ))
+        })
+        .collect();
+    if many {
+        lines.push(Text::colored(
+            format!(
+                "以上 {} 个地址可以都发给朋友测试，哪个能进就用哪个。",
+                addrs.len()
+            ),
+            text::GRAY,
+        ));
+    }
+    lines
 }
 
 /// Same-machine harnesses opt in; real LAN runs keep the normal network interfaces.
@@ -1123,6 +1233,23 @@ mod tests {
             .is_err()
         );
         drop(local);
+    }
+    #[test]
+    fn mapped_ipv4_peers_normalize_and_global_ipv6_is_recognized() {
+        let mapped: SocketAddr = "[::ffff:192.168.1.5]:25565".parse().unwrap();
+        assert_eq!(normalize_peer(mapped), "192.168.1.5:25565".parse().unwrap());
+        let v6: SocketAddr = "[240e:3b1::1]:25565".parse().unwrap();
+        assert_eq!(normalize_peer(v6), v6);
+        for global in [
+            "240e:3b1::1",
+            "2001:4860:4860::8888",
+            "2606:4700:4700::1111",
+        ] {
+            assert!(is_global_ipv6(&global.parse().unwrap()), "{global}");
+        }
+        for local in ["fe80::1", "fd00::1", "::1", "2001:db8::1", "::ffff:1.2.3.4"] {
+            assert!(!is_global_ipv6(&local.parse().unwrap()), "{local}");
+        }
     }
     use super::conn::MEMORY_ADDRESS;
     use super::*;

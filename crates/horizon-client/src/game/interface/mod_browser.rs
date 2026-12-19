@@ -96,7 +96,7 @@ impl Jobs {
                 let changed = ui.installing.is_some() || ui.status == Status::Loading;
                 ui.installing = None;
                 if ui.status == Status::Loading {
-                    ui.status = Status::Failed("the worker stopped".into());
+                    ui.status = Status::Failed("后台任务已停止".into());
                 }
                 return (false, changed);
             }
@@ -227,7 +227,7 @@ mod tests {
         drop(send);
         assert_eq!(jobs.poll(&mut ui, &mut mods, false), (false, true));
         assert!(ui.installing.is_none());
-        assert_eq!(ui.status, Status::Failed("the worker stopped".into()));
+        assert_eq!(ui.status, Status::Failed("后台任务已停止".into()));
         assert_eq!(jobs.poll(&mut ui, &mut mods, false), (false, false));
 
         let (send, receive) = channel();

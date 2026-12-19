@@ -1192,6 +1192,14 @@ impl Game<'_> {
             "menu.multiplayerOptions.publish.started.lan",
             &[Text::literal(port.to_string())],
         ));
+        // 汉化版联机：双栈监听下给出公网 IPv6 直连地址（可点复制，第一条自动复制）。
+        for line in horizon_client::lan::ipv6_hints(port) {
+            self.system_message(line);
+        }
+        if let Some(first) = horizon_client::lan::ipv6_first_address(port) {
+            use horizon_client::clipboard::Clipboard;
+            self.clipboard.set(&first);
+        }
         Ok(())
     }
     pub(super) fn start_lan_hub(

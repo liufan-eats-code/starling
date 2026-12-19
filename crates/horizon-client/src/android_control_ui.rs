@@ -94,6 +94,10 @@ pub struct TouchUi {
     pub slider_slop: f32,
     held_keys: BTreeMap<u64, KeyCode>,
     pub f3_latched: bool,
+    /// 联机页已粘贴的房间号（粘贴/清除由游戏侧消费 action 时写入）。
+    pub terra_room_input: String,
+    /// 联机页的一行反馈提示（复制成功、粘贴格式不对等）。
+    pub terra_notice: Option<String>,
 }
 
 impl Default for TouchUi {
@@ -149,6 +153,8 @@ impl Default for TouchUi {
             slider_slop: 4.0,
             held_keys: BTreeMap::new(),
             f3_latched: false,
+            terra_room_input: String::new(),
+            terra_notice: None,
         }
     }
 }
@@ -218,6 +224,20 @@ pub enum InGameMenuAction {
     TogglePauseInBackground,
     /// Send a custom keyboard key, mouse button/scroll, or gameplay action token immediately.
     SendCustomInput(String),
+    /// 联机页：创建房间（陶瓦联机，房主须先对局域网开放）。
+    TerracottaCreate,
+    /// 联机页：用已粘贴的房间号加入房间。
+    TerracottaJoin(String),
+    /// 联机页：停止联机，回待机。
+    TerracottaStop,
+    /// 联机页：复制当前房间号到剪贴板。
+    TerracottaCopyRoom,
+    /// 联机页：复制直连地址（127.0.0.1:端口）到剪贴板。
+    TerracottaCopyUrl,
+    /// 联机页：从剪贴板粘贴房间号（游戏侧读剪贴板后写回 hub 状态）。
+    TerracottaPasteRoom,
+    /// 联机页：清除已粘贴的房间号。
+    TerracottaClearRoom,
 }
 
 fn key_code_to_char(code: KeyCode) -> Option<char> {
@@ -1100,6 +1120,8 @@ fn hub_launcher_button(dx: f32, dy: f32, dw: f32) -> Option<[f32; 4]> {
 }
 
 fn button(b: &mut HudBatch, a: &HudAtlas, label: &str, x: f32, y: f32, w: f32) {
+    // 汉化：此按钮不走 Ui::text_line，单独翻译标签。
+    let label = &crate::i18n_zh::tr_owned(label);
     if !crate::android_controls::theme_button(
         b,
         a,
@@ -1714,6 +1736,130 @@ fn hub_metrics(w: f32, h: f32) -> (f32, f32, f32, f32, f32, f32, f32, f32, f32) 
     let body_top = dy + 54.0;
     let body_h = (dh - 64.0).max(160.0);
     (dw, dh, dx, dy, side_w, cx, cw, body_top, body_h)
+}
+
+/// 左侧 tab 的行距与行高：6 个 tab 在最矮的 hub（dh=264）里也要放得下，
+/// 高的时候保持原来的 39/34。绘制与命中共用，防串页。
+fn hub_tab_pitch(dh: f32) -> (f32, f32) {
+    let pitch = ((dh - 62.0) / 6.0).clamp(30.0, 39.0);
+    (pitch, pitch - 5.0)
+}
+
+/// 联机页（tab 5）的矩形布局。绘制与命中判定共用同一份，状态变化时
+/// （房间号/直连地址出现、停止按钮出现）两边一起移，不串页。
+struct TerracottaLayout {
+    status: [f32; 4],
+    room_card: Option<[f32; 4]>,
+    copy_room: Option<[f32; 4]>,
+    url_card: Option<[f32; 4]>,
+    copy_url: Option<[f32; 4]>,
+    url_hint_y: Option<f32>,
+    create: [f32; 4],
+    create_hint_y: f32,
+    paste_label_y: f32,
+    paste_box: [f32; 4],
+    paste: [f32; 4],
+    join: [f32; 4],
+    clear: [f32; 4],
+    notice_y: Option<f32>,
+    members_title_y: f32,
+    members_y: f32,
+    stop: Option<[f32; 4]>,
+    footer_y: f32,
+    height: f32,
+}
+
+fn terracotta_layout(
+    cx: f32,
+    cw: f32,
+    body_y: f32,
+    snap: &crate::terracotta::TerracottaSnapshot,
+    has_notice: bool,
+) -> TerracottaLayout {
+    let mut y = body_y + 16.0;
+    let status = [cx, y, cw, 46.0];
+    y += 54.0;
+    let (room_card, copy_room) = if snap.room.is_some() {
+        let card = [cx, y, cw, 46.0];
+        let copy = [cx + cw - 106.0, y + 8.0, 92.0, 30.0];
+        y += 54.0;
+        (Some(card), Some(copy))
+    } else {
+        (None, None)
+    };
+    let (url_card, copy_url, url_hint_y) = if snap.url.is_some() {
+        let card = [cx, y, cw, 46.0];
+        let copy = [cx + cw - 106.0, y + 8.0, 92.0, 30.0];
+        y += 50.0;
+        let hint = y;
+        y += 18.0;
+        (Some(card), Some(copy), Some(hint))
+    } else {
+        (None, None, None)
+    };
+    let create = [cx, y, cw, 40.0];
+    y += 44.0;
+    let create_hint_y = y;
+    y += 18.0;
+    let paste_label_y = y;
+    y += 16.0;
+    let paste_box = [cx, y, cw, 38.0];
+    y += 44.0;
+    let paste_w = (cw - 16.0) * 0.34;
+    let join_w = (cw - 16.0) * 0.42;
+    let paste = [cx, y, paste_w, 38.0];
+    let join = [cx + paste_w + 8.0, y, join_w, 38.0];
+    let clear = [
+        cx + paste_w + join_w + 16.0,
+        y,
+        cw - 16.0 - paste_w - join_w,
+        38.0,
+    ];
+    y += 46.0;
+    let notice_y = has_notice.then(|| {
+        let at = y;
+        y += 18.0;
+        at
+    });
+    let members_title_y = y;
+    y += 18.0;
+    let members_y = y;
+    let shown = snap.profiles.len().min(8);
+    let member_rows = if snap.profiles.is_empty() {
+        1
+    } else {
+        shown + usize::from(snap.profiles.len() > shown)
+    };
+    y += member_rows as f32 * 19.0 + 6.0;
+    let stop = if snap.state.is_waiting() {
+        None
+    } else {
+        let rect = [cx, y, cw, 40.0];
+        y += 48.0;
+        Some(rect)
+    };
+    let footer_y = y;
+    TerracottaLayout {
+        status,
+        room_card,
+        copy_room,
+        url_card,
+        copy_url,
+        url_hint_y,
+        create,
+        create_hint_y,
+        paste_label_y,
+        paste_box,
+        paste,
+        join,
+        clear,
+        notice_y,
+        members_title_y,
+        members_y,
+        stop,
+        footer_y,
+        height: footer_y + 54.0 - body_y,
+    }
 }
 
 impl TouchUi {
@@ -2349,11 +2495,12 @@ impl TouchUi {
                 return Some(InGameMenuAction::Close);
             }
 
-            // Left Sidebar Category Tabs (Recommended, Controls, Aiming, Buttons, Advanced)
+            // Left Sidebar Category Tabs (Recommended, Controls, Aiming, Buttons, Advanced, 联机)
             let tab_start_y = dy + 54.0;
-            for ti in 0..5u8 {
-                let ty = tab_start_y + ti as f32 * 39.0;
-                if inside([dx + 10.0, ty, side_w - 16.0, 35.0]) {
+            let (tab_pitch, tab_h) = hub_tab_pitch(dh);
+            for ti in 0..6u8 {
+                let ty = tab_start_y + ti as f32 * tab_pitch;
+                if inside([dx + 10.0, ty, side_w - 16.0, tab_h + 1.0]) {
                     if self.hub_tab != ti {
                         self.hub_tab = ti;
                         self.hub_scroll = 0.0;
@@ -2690,8 +2837,8 @@ impl TouchUi {
                     return Some(InGameMenuAction::ToggleInventoryControls);
                 }
             }
-            _ => {
-                // Tab 3: Advanced & Quick Actions
+            4 => {
+                // Tab 4: Advanced & Quick Actions
                 let row_h = 46.0;
                 let step = 54.0;
                 if inside([cx, body_y + 18.0, cw, row_h]) {
@@ -2744,6 +2891,45 @@ impl TouchUi {
                     return Some(InGameMenuAction::OpenLogs);
                 }
             }
+            5 => {
+                // 联机页（陶瓦联机）：矩形与绘制共用 terracotta_layout。
+                let snap = crate::terracotta::snapshot();
+                let layout = terracotta_layout(cx, cw, body_y, &snap, self.terra_notice.is_some());
+                let waiting = snap.state.is_waiting();
+                if let Some(copy) = layout.copy_room
+                    && inside(copy)
+                {
+                    return Some(InGameMenuAction::TerracottaCopyRoom);
+                }
+                if let Some(copy) = layout.copy_url
+                    && inside(copy)
+                {
+                    return Some(InGameMenuAction::TerracottaCopyUrl);
+                }
+                if waiting && inside(layout.create) {
+                    return Some(InGameMenuAction::TerracottaCreate);
+                }
+                if inside(layout.paste) || inside(layout.paste_box) {
+                    return Some(InGameMenuAction::TerracottaPasteRoom);
+                }
+                if waiting
+                    && crate::terracotta::valid_room_code(&self.terra_room_input)
+                    && inside(layout.join)
+                {
+                    return Some(InGameMenuAction::TerracottaJoin(
+                        self.terra_room_input.clone(),
+                    ));
+                }
+                if !self.terra_room_input.is_empty() && inside(layout.clear) {
+                    return Some(InGameMenuAction::TerracottaClearRoom);
+                }
+                if let Some(stop) = layout.stop
+                    && inside(stop)
+                {
+                    return Some(InGameMenuAction::TerracottaStop);
+                }
+            }
+            _ => {}
         }
 
         Some(InGameMenuAction::Close)
@@ -2957,34 +3143,46 @@ impl TouchUi {
         ui.border(done_r[0], done_r[1], done_r[2], done_r[3], 9.0, border_c);
         ui.centered_fit(Face::SemiBold, 11.0, done_r, text_c, "Done");
 
-        // Left Sidebar Navigation Tabs (Recommended, Controls, Aiming, Buttons, Advanced)
-        let tabs: [(Icon, &str); 5] = [
+        // Left Sidebar Navigation Tabs (Recommended, Controls, Aiming, Buttons, Advanced, 联机)
+        let tabs: [(Icon, &str); 6] = [
             (Icon::HorizonLogo, "Recommended"),
             (Icon::Gamepad, "Controls"),
             (Icon::Crosshair, "Aiming"),
             (Icon::MicrosoftGrid, "Buttons"),
             (Icon::Flask, "Advanced"),
+            (Icon::Share, "联机"),
         ];
         let tab_start_y = dy + 54.0;
+        let (tab_pitch, tab_h) = hub_tab_pitch(dh);
         for (ti, (ic, lbl)) in tabs.into_iter().enumerate() {
-            let ty = tab_start_y + ti as f32 * 39.0;
+            let ty = tab_start_y + ti as f32 * tab_pitch;
             let active = self.hub_tab == ti as u8;
-            let tr = [dx + 10.0, ty, side_w - 18.0, 34.0];
+            let tr = [dx + 10.0, ty, side_w - 18.0, tab_h];
             if active {
                 ui.rounded(tr[0], tr[1], tr[2], tr[3], 10.0, accent);
-                ui.rounded(tr[0] - 4.0, tr[1] + 7.0, 3.0, 20.0, 1.5, accent_hi);
+                ui.rounded(
+                    tr[0] - 4.0,
+                    tr[1] + (tab_h - 20.0) * 0.5,
+                    3.0,
+                    20.0,
+                    1.5,
+                    accent_hi,
+                );
             }
             let fg = if active { text_c } else { muted_c };
-            ui.icon(ic, tr[0] + 9.0, tr[1] + 9.0, 15.0, fg);
+            ui.icon(ic, tr[0] + 9.0, tr[1] + (tab_h - 15.0) * 0.5, 15.0, fg);
             ui.text(
                 if active { Face::SemiBold } else { Face::Medium },
                 10.6,
                 tr[0] + 29.0,
-                tr[1] + 8.0,
+                tr[1] + (tab_h - 16.0) * 0.5,
                 fg,
                 lbl,
             );
         }
+
+        // 联机页的状态快照只在该 tab 绘制时取（首次取会懒启动后台轮询）。
+        let terra_snap = (self.hub_tab == 5).then(crate::terracotta::snapshot);
 
         // Scrollable Right Content Panel with scissor clip and tab transition slide
         let tab_slide = (1.0 - tab_ease) * 14.0;
@@ -2993,6 +3191,9 @@ impl TouchUi {
             1 => 430.0,
             2 => 470.0,
             3 => 350.0,
+            5 => terra_snap.as_ref().map_or(340.0, |snap| {
+                terracotta_layout(cx, cw, 0.0, snap, self.terra_notice.is_some()).height + 8.0
+            }),
             _ => 340.0,
         };
         let max_scroll = (content_height - body_h).max(0.0);
@@ -3820,8 +4021,8 @@ impl TouchUi {
                     None,
                 );
             }
-            _ => {
-                // Tab 3: Advanced & Quick Actions
+            4 => {
+                // Tab 4: Advanced & Quick Actions
                 ui.text(
                     Face::SemiBold,
                     10.2,
@@ -3966,6 +4167,267 @@ impl TouchUi {
                     "Open Logs",
                 );
             }
+            5 => {
+                // 联机页（陶瓦联机）：矩形与命中共用 terracotta_layout。
+                if let Some(snap) = &terra_snap {
+                    let layout =
+                        terracotta_layout(cx, cw, body_y, snap, self.terra_notice.is_some());
+                    let waiting = snap.state.is_waiting();
+                    let draw_button = |ui: &mut Ui<'_>,
+                                       rect: [f32; 4],
+                                       label: &str,
+                                       enabled: bool,
+                                       primary: bool| {
+                        let (bg, border, fg) = if !enabled {
+                            (card_bg, border_c, muted_c)
+                        } else if primary {
+                            (card_sel, accent, accent_hi)
+                        } else {
+                            (card_bg, border_c, text_c)
+                        };
+                        ui.rounded(rect[0], rect[1], rect[2], rect[3], 10.0, bg);
+                        ui.border(rect[0], rect[1], rect[2], rect[3], 10.0, border);
+                        ui.centered_fit(Face::SemiBold, 11.0, rect, fg, label);
+                    };
+                    ui.text(Face::SemiBold, 10.2, cx, body_y, muted_c, "陶瓦联机");
+                    // 状态行
+                    let st = layout.status;
+                    ui.rounded(st[0], st[1], st[2], st[3], 11.0, card_bg);
+                    ui.border(st[0], st[1], st[2], st[3], 11.0, border_c);
+                    ui.text(
+                        Face::SemiBold,
+                        12.0,
+                        st[0] + 14.0,
+                        st[1] + 5.0,
+                        text_c,
+                        &format!("状态：{}", crate::terracotta::state_label(snap)),
+                    );
+                    let status_sub = if snap.state == crate::terracotta::TerracottaState::Exception
+                    {
+                        "点下方「停止联机」回待机后重试".to_owned()
+                    } else if !snap.profiles.is_empty() {
+                        format!("成员 {} 人", snap.profiles.len())
+                    } else if waiting {
+                        "创建房间，或粘贴房间号加入别人的房间".to_owned()
+                    } else {
+                        "联机进行中，停止后回待机".to_owned()
+                    };
+                    ui.text(
+                        Face::Regular,
+                        9.2,
+                        st[0] + 14.0,
+                        st[1] + 25.0,
+                        muted_c,
+                        &status_sub,
+                    );
+                    // 房间号（房主）
+                    if let (Some(card), Some(copy), Some(room)) =
+                        (layout.room_card, layout.copy_room, &snap.room)
+                    {
+                        ui.rounded(card[0], card[1], card[2], card[3], 11.0, card_sel);
+                        ui.border(card[0], card[1], card[2], card[3], 11.0, accent);
+                        ui.text(
+                            Face::Regular,
+                            9.2,
+                            card[0] + 14.0,
+                            card[1] + 4.0,
+                            muted_c,
+                            "房间号（发给朋友）",
+                        );
+                        ui.text(
+                            Face::Mono,
+                            12.5,
+                            card[0] + 14.0,
+                            card[1] + 19.0,
+                            text_c,
+                            room,
+                        );
+                        draw_button(&mut ui, copy, "复制房间号", true, true);
+                    }
+                    // 直连地址（加入方连上后）
+                    if let (Some(card), Some(copy), Some(url)) =
+                        (layout.url_card, layout.copy_url, &snap.url)
+                    {
+                        ui.rounded(card[0], card[1], card[2], card[3], 11.0, card_sel);
+                        ui.border(card[0], card[1], card[2], card[3], 11.0, accent);
+                        ui.text(
+                            Face::Regular,
+                            9.2,
+                            card[0] + 14.0,
+                            card[1] + 4.0,
+                            muted_c,
+                            "直连地址",
+                        );
+                        ui.text(
+                            Face::Mono,
+                            12.5,
+                            card[0] + 14.0,
+                            card[1] + 19.0,
+                            text_c,
+                            url,
+                        );
+                        draw_button(&mut ui, copy, "复制直连地址", true, true);
+                    }
+                    if let Some(hint_y) = layout.url_hint_y {
+                        ui.text(
+                            Face::Regular,
+                            9.2,
+                            cx,
+                            hint_y,
+                            muted_c,
+                            "去「多人游戏 → 直接连接」，把直连地址填进去即可进服",
+                        );
+                    }
+                    // 创建房间
+                    draw_button(&mut ui, layout.create, "创建房间", waiting, true);
+                    ui.text(
+                        Face::Regular,
+                        9.2,
+                        cx,
+                        layout.create_hint_y,
+                        muted_c,
+                        "房主：先在游戏里对局域网开放，再点创建房间",
+                    );
+                    // 粘贴加入
+                    ui.text(
+                        Face::SemiBold,
+                        10.2,
+                        cx,
+                        layout.paste_label_y,
+                        muted_c,
+                        "加入房间",
+                    );
+                    let pb = layout.paste_box;
+                    ui.rounded(pb[0], pb[1], pb[2], pb[3], 10.0, card_bg);
+                    ui.border(pb[0], pb[1], pb[2], pb[3], 10.0, border_c);
+                    if self.terra_room_input.is_empty() {
+                        ui.text(
+                            Face::Regular,
+                            10.5,
+                            pb[0] + 14.0,
+                            pb[1] + 10.0,
+                            muted_c,
+                            "已粘贴的房间号会显示在这里",
+                        );
+                    } else {
+                        ui.text(
+                            Face::Mono,
+                            12.0,
+                            pb[0] + 14.0,
+                            pb[1] + 9.0,
+                            text_c,
+                            &self.terra_room_input,
+                        );
+                    }
+                    draw_button(&mut ui, layout.paste, "粘贴房间号", true, false);
+                    draw_button(
+                        &mut ui,
+                        layout.join,
+                        "加入这个房间",
+                        waiting && crate::terracotta::valid_room_code(&self.terra_room_input),
+                        true,
+                    );
+                    draw_button(
+                        &mut ui,
+                        layout.clear,
+                        "清除",
+                        !self.terra_room_input.is_empty(),
+                        false,
+                    );
+                    if let (Some(notice_y), Some(notice)) = (layout.notice_y, &self.terra_notice) {
+                        ui.text(Face::Regular, 9.5, cx, notice_y, accent_hi, notice);
+                    }
+                    // 成员列表
+                    ui.text(
+                        Face::SemiBold,
+                        10.2,
+                        cx,
+                        layout.members_title_y,
+                        muted_c,
+                        &format!("成员（{}）", snap.profiles.len()),
+                    );
+                    if snap.profiles.is_empty() {
+                        ui.text(
+                            Face::Regular,
+                            9.5,
+                            cx,
+                            layout.members_y,
+                            muted_c,
+                            "暂无成员信息",
+                        );
+                    } else {
+                        for (i, profile) in snap.profiles.iter().take(8).enumerate() {
+                            let ry = layout.members_y + i as f32 * 19.0;
+                            let name = if profile.name.is_empty() {
+                                "未知成员"
+                            } else {
+                                &profile.name
+                            };
+                            ui.text(
+                                Face::Regular,
+                                10.5,
+                                cx + 4.0,
+                                ry,
+                                text_c,
+                                &format!("{name}（{}）", profile.kind_label()),
+                            );
+                        }
+                        if snap.profiles.len() > 8 {
+                            let ry = layout.members_y + 8.0 * 19.0;
+                            ui.text(
+                                Face::Regular,
+                                9.5,
+                                cx + 4.0,
+                                ry,
+                                muted_c,
+                                &format!("还有 {} 人", snap.profiles.len() - 8),
+                            );
+                        }
+                    }
+                    // 停止联机（非待机时）
+                    if let Some(stop) = layout.stop {
+                        ui.rounded(
+                            stop[0],
+                            stop[1],
+                            stop[2],
+                            stop[3],
+                            10.0,
+                            color::with_alpha(danger_c, 0.22),
+                        );
+                        ui.border(stop[0], stop[1], stop[2], stop[3], 10.0, danger_c);
+                        ui.centered_fit(Face::SemiBold, 11.0, stop, danger_c, "停止联机");
+                    }
+                    // 页脚
+                    let version = crate::terracotta::version_info()
+                        .map(|v| format!("（{v}）"))
+                        .unwrap_or_default();
+                    ui.text(
+                        Face::Regular,
+                        8.8,
+                        cx,
+                        layout.footer_y,
+                        muted_c,
+                        &format!("联机由陶瓦联机 Terracotta 提供（AGPL-3.0）{version}"),
+                    );
+                    ui.text(
+                        Face::Regular,
+                        8.8,
+                        cx,
+                        layout.footer_y + 14.0,
+                        muted_c,
+                        "回启动器会断开联机；系统同时只能开一个 VPN，",
+                    );
+                    ui.text(
+                        Face::Regular,
+                        8.8,
+                        cx,
+                        layout.footer_y + 28.0,
+                        muted_c,
+                        "加速器/其它 VPN 会被顶掉",
+                    );
+                }
+            }
+            _ => {}
         }
 
         ui.set_clip(None);

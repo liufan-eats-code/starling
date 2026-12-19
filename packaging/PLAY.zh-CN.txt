@@ -1,0 +1,55 @@
+Horizon：用 Rust 重写的 Minecraft Java Edition 26.3
+=========================================================
+
+Horizon 是一个非官方粉丝项目，与 Mojang Studios 或 Microsoft
+无隶属关系，未经其背书，也与它们无关。Minecraft 是 Mojang 和
+Microsoft 的商标。本文件夹不包含 Minecraft 的任何代码、材质或
+音效：Horizon 会从你自己的 Minecraft Java Edition 中准备它们。
+
+通过 Horizon 启动器游玩
+  这里什么都不用做：启动器安装了这个文件夹，在你第一次按下
+  Play（游玩）时准备资源，并启动游戏。用启动器来更新、游玩
+  或运行服务器。
+
+直接下载了这个压缩包？
+  请改用启动器（在 https://playhorizon.dev 下载）；它会为你
+  登录、从你自己的 Minecraft: Java Edition 准备 Horizon，
+  并负责更新。
+
+  若要手动准备这个文件夹，你需要 Minecraft Java Edition 26.3
+  （已用官方启动器游玩过一次），以及一个 Java 25 运行时。
+  然后在本文件夹中运行：
+    ./horizon-prepare --prepare --server-jar PATH/TO/server.jar
+    ./horizon-prepare sounds               （可选，用于音效）
+  （Windows 上为 horizon-prepare.exe。）26.3 的服务器 jar 是
+  你启动器中 versions/26.3/26.3.json 里的
+  downloads.server.url。如果你的启动器把游戏放在别处，
+  给两个命令都加上 --minecraft-dir PATH。然后运行
+  ./horizon-client（Windows 上为 horizon-client.exe；
+  macOS 上第一次运行：右键 > 打开）。
+  horizon-client --help 会列出所有选项。
+
+操作：鼠标环视，WASD 移动，空格跳跃，左 Shift 潜行，
+左 Ctrl 疾跑，左键破坏，右键放置/使用，1-9 或滚轮切换快捷栏，
+E 打开物品栏，Q 丢弃，F1 隐藏 HUD，F3 调试，Esc 暂停。
+
+脚本与 AI 智能体
+  本文件夹中的 horizon-ctl 可以从终端或脚本游玩游戏：
+    ./horizon-ctl launch --world Test --wait     （Windows 上为 horizon-ctl.exe）
+    ./horizon-ctl state
+    ./horizon-ctl help                           列出全部命令
+  horizon-ctl mcp 是面向 AI 智能体的 MCP 服务器（stdio；
+  在你的 MCP 客户端中将其添加为命令 horizon-ctl、参数 mcp）。
+  它会找到它旁边的游戏，或启动器安装的版本。
+
+运行服务器
+  本文件夹中的 horizon-server 以这个游戏为引擎托管一台服务器，
+  使用上面准备好的资源：
+    ./horizon-server --dir my-server init     EULA、世界、种子、端口、谁可以加入
+    ./horizon-server --dir my-server start    在后台运行；另有 stop、restart
+    ./horizon-server --dir my-server status   TPS、MSPT、玩家、内存与 CPU
+    ./horizon-server --dir my-server cmd list
+    ./horizon-server --dir my-server backup   另有 backups、restore
+    ./horizon-server --dir my-server service install   开机或登录时启动
+  它的设置在 my-server/server.toml 中。./horizon-server help
+  会列出全部命令；仓库中的 docs/server.md 有详细说明。

@@ -536,6 +536,17 @@ pub fn open_login_url(url: &str) -> Result<(), String> {
     .contains(&url);
     let verification = url::Url::parse(url).is_ok_and(|u| {
         let pairs = u.query_pairs().collect::<Vec<_>>();
+        // `otc` alone, or `otc` with the `client_id` the legacy MSA page needs to finish
+        // sign-in (either order, each at most once).
+        let query_ok = (1..=2).contains(&pairs.len())
+            && pairs.iter().filter(|(k, _)| k == "otc").count() == 1
+            && pairs.iter().all(|(k, v)| match k.as_ref() {
+                "otc" => v.len() <= 32 && v.chars().all(|c| c.is_ascii_alphanumeric() || c == '-'),
+                "client_id" => {
+                    v.len() <= 64 && v.chars().all(|c| c.is_ascii_hexdigit() || c == '-')
+                }
+                _ => false,
+            });
         u.scheme() == "https"
             && matches!(u.host_str(), Some("microsoft.com" | "www.microsoft.com"))
             && matches!(u.path(), "/link" | "/devicelogin")
@@ -543,13 +554,7 @@ pub fn open_login_url(url: &str) -> Result<(), String> {
             && u.password().is_none()
             && u.port_or_known_default() == Some(443)
             && u.fragment().is_none()
-            && pairs.len() == 1
-            && pairs[0].0 == "otc"
-            && pairs[0].1.len() <= 32
-            && pairs[0]
-                .1
-                .chars()
-                .all(|c| c.is_ascii_alphanumeric() || c == '-')
+            && query_ok
     });
     let authorize = url::Url::parse(url).is_ok_and(|u| {
         u.scheme() == "https"

@@ -137,7 +137,7 @@ fn refresh_with(
 
 fn update_textures(account: &mut Account) {
     let url = format!("https://skinsystem.ely.by/textures/{}", account.name);
-    if let Ok((200, value)) = send(agent().get(&url), None, "Ely.by skins") {
+    if let Ok((200, value)) = send(agent().get(&url), None, "Ely.by 皮肤服务") {
         account.skin = str_field(&value["SKIN"], "url").map(|url| {
             let model = if value["SKIN"]["metadata"]["model"] == "slim" {
                 "slim"

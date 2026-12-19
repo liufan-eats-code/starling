@@ -15,10 +15,10 @@ pub use launcher::browser;
 pub mod list;
 
 use browser::{
+    GAME, Kind, Project, Query, Source, SourceId, Support, Version,
     horizon::Registry,
     installed::{self, Entry, Installed},
     modrinth::Modrinth,
-    Kind, Project, Query, Source, SourceId, Support, Version, GAME,
 };
 use serde_json::Value;
 use std::collections::HashSet;
@@ -132,9 +132,9 @@ fn modrinth_shader_packs(text: &str, offset: usize, limit: usize) -> Result<Vec<
     };
     let found: Value = request
         .call()
-        .map_err(|e| format!("Modrinth: {e}"))?
+        .map_err(|e| format!("Modrinth：{e}"))?
         .into_json()
-        .map_err(|e| format!("Modrinth: {e}"))?;
+        .map_err(|e| format!("Modrinth：{e}"))?;
     Ok(shader_hits(&found))
 }
 
@@ -360,7 +360,7 @@ pub fn remove(home: &Path, project: &Project) -> Result<Entry, String> {
     // A registry mod that came some other way ([`mods_present`]): its files go, and it goes off.
     let files = mods_present(home)
         .remove(&project.id)
-        .ok_or_else(|| format!("{} isn't in the game folder.", project.title))?;
+        .ok_or_else(|| format!("{} 不在游戏文件夹中。", project.title))?;
     for file in &files {
         let path = home.join(file);
         let gone = if path.is_dir() {
@@ -418,7 +418,7 @@ pub fn install(
             .any(|e| e.source == project.source && e.project == project.id);
         if let Some(files) = mods_present(home).get(&project.id).filter(|_| !ours) {
             return Err(format!(
-                "{} is already in the game folder ({}).",
+                "{} 已在游戏文件夹中（{}）。",
                 project.title,
                 files.join(", ")
             ));
@@ -429,7 +429,7 @@ pub fn install(
         return Ok(Done::ShaderPack);
     }
     let source = browser::source(project.source)
-        .ok_or_else(|| format!("{} can't be installed from here.", project.title))?;
+        .ok_or_else(|| format!("无法从这里安装 {}。", project.title))?;
     let entries = installed::install(source.as_ref(), project, everything, home, progress)?;
     Ok(match project.kind {
         Kind::ResourcePack => Done::ResourcePack,
@@ -467,21 +467,21 @@ fn install_modrinth_shader_pack(
 ) -> Result<(), String> {
     let versions = Modrinth.versions(project)?;
     let version = shader_pack_version(&versions)
-        .ok_or_else(|| format!("{} has no ZIP to download.", project.title))?;
+        .ok_or_else(|| format!("{} 没有可下载的 ZIP。", project.title))?;
     if !version.required.is_empty() {
         return Err(format!(
-            "{} needs other projects, which can't be installed from here.",
+            "{} 需要其他项目，而这些项目无法从这里安装。",
             project.title
         ));
     }
     let file = version
         .file()
-        .ok_or_else(|| format!("{} has no file.", project.title))?;
+        .ok_or_else(|| format!("{} 没有文件。", project.title))?;
     if file.size > LARGEST_SHADER_PACK {
-        return Err(format!("{} is over 256 MB.", project.title));
+        return Err(format!("{} 超过 256 MB。", project.title));
     }
     let name = browser::safe_name(&file.name)
-        .ok_or_else(|| format!("{:?} isn't a plain file name.", file.name))?;
+        .ok_or_else(|| format!("{:?} 不是普通文件名。", file.name))?;
     let relative = format!("shaderpacks/{name}");
     let target = home.join(&relative);
     let mut list = Installed::load(home);
@@ -492,7 +492,7 @@ fn install_modrinth_shader_pack(
     }
     let replaces_its_own = old.as_ref().is_some_and(|o| o.file == relative);
     if target.exists() && !replaces_its_own {
-        return Err(format!("{relative} is already there: move it away first."));
+        return Err(format!("{relative} 已存在：请先将其移走。"));
     }
     let stage = home
         .join("mod-browser/downloads")
@@ -501,7 +501,7 @@ fn install_modrinth_shader_pack(
     let result = (|| {
         let path = Modrinth.fetch(file, &stage, &|f| progress(&line, f))?;
         if !is_shader_pack(&path)? {
-            return Err(format!("{} is not a shader pack.", project.title));
+            return Err(format!("{} 不是光影包。", project.title));
         }
         fs::create_dir_all(home.join("shaderpacks")).map_err(|e| e.to_string())?;
         fs::rename(&path, &target).map_err(|e| e.to_string())
@@ -513,7 +513,7 @@ fn install_modrinth_shader_pack(
     }
     let (algo, hash) = file
         .checksum()
-        .ok_or_else(|| format!("{} gives no checksum.", project.title))?;
+        .ok_or_else(|| format!("{} 未提供校验和。", project.title))?;
     list.entries.retain(|e| !ours(e));
     list.entries.push(Entry {
         source: project.source,
@@ -630,7 +630,7 @@ mod proxy {
 mod datapacks {
     use std::path::Path;
 
-    const NOT_HERE: &str = "Data packs can't be installed from here.";
+    const NOT_HERE: &str = "无法从这里安装数据包。";
 
     pub struct DataPack;
 

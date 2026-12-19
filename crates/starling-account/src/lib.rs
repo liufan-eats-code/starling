@@ -3,8 +3,10 @@
 //! and the profile. It follows Horizon's launcher (`launcher/src/account.rs`), which signs in
 //! for the desktop game and hands it a session file; here the game keeps the session itself.
 //!
-//! The Azure app is Starling's, approved by Mojang for these scopes only: `XboxLive.signin` and
-//! `offline_access`, personal accounts (the `consumers` endpoint). Secrets (the Microsoft refresh
+//! Sign-in uses the legacy MSA device-code flow (`login.live.com`) with Microsoft's own Minecraft
+//! public client ID: Starling's Azure app registration was never enabled for personal-account
+//! device codes, so its verification page refused every code. Scopes stay `XboxLive.signin` and
+//! `offline_access`. Secrets (the Microsoft refresh
 //! token, the Minecraft access token) go to a [`SecretStore`] the game provides: on Android, one
 //! sealed by the Android Keystore. `accounts.json` keeps only names and UUIDs. Tokens never reach
 //! logs, errors or output, and no server of ours is in between.
@@ -31,16 +33,18 @@ fn account_lock() -> std::sync::MutexGuard<'static, ()> {
         .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
-/// Starling's Azure app (a public client: its ID is no secret).
-pub const CLIENT_ID: &str = "f2719b6f-5617-4631-b2d7-a21defa191fc";
+/// Microsoft's own Minecraft public client. The legacy MSA device-code flow needs it: a
+/// third-party Azure app registration is not enabled for personal-account device codes, and
+/// Microsoft's verification page refuses the codes it issues. A public client ID is no secret.
+pub const CLIENT_ID: &str = "00000000402b5328";
 /// The only scopes the app was approved for.
 const SCOPE: &str = "XboxLive.signin offline_access";
-const SIGN_IN_AGAIN: &str = "Your Microsoft sign-in expired. Sign in again.";
+const SIGN_IN_AGAIN: &str = "Microsoft 登录已过期，请重新登录。";
 /// The Minecraft token is renewed when it has less than this left.
 const RENEW_BEFORE: u64 = 3600;
 
-/// The Azure app: `STARLING_MSA_CLIENT_ID` overrides Starling's own (a test app); empty means
-/// none.
+/// The client ID: `STARLING_MSA_CLIENT_ID` overrides Microsoft's Minecraft client (a test app);
+/// empty means none.
 pub fn client_id() -> Option<String> {
     match std::env::var("STARLING_MSA_CLIENT_ID") {
         Ok(id) => Some(id.trim().to_owned()).filter(|id| !id.is_empty()),
@@ -51,7 +55,8 @@ pub fn client_id() -> Option<String> {
 /// Where the requests go: the real services, or a mock in tests.
 #[derive(Clone, Debug)]
 pub struct Endpoints {
-    /// The OAuth 2.0 v2 endpoints for personal accounts (`…/devicecode`, `…/token`).
+    /// The device-code endpoint itself: live, the legacy MSA `oauth20_connect.srf`; in tests, a
+    /// mock base whose token endpoint is `{microsoft}/token`.
     pub microsoft: String,
     pub xbox_user: String,
     pub xsts: String,
@@ -59,15 +64,56 @@ pub struct Endpoints {
     pub minecraft: String,
 }
 
+/// The legacy MSA device-code endpoint; polling and refreshing go to its token sibling.
+const LIVE_MICROSOFT: &str = "https://login.live.com/oauth20_connect.srf";
+const LIVE_TOKEN: &str = "https://login.live.com/oauth20_token.srf";
+
 impl Endpoints {
     pub fn live() -> Self {
         Self {
-            microsoft: "https://login.microsoftonline.com/consumers/oauth2/v2.0".into(),
+            microsoft: LIVE_MICROSOFT.into(),
             xbox_user: "https://user.auth.xboxlive.com/user/authenticate".into(),
             xsts: "https://xsts.auth.xboxlive.com/xsts/authorize".into(),
             minecraft: "https://api.minecraftservices.com".into(),
         }
     }
+
+    /// The real legacy MSA flow, as against a mock endpoint in tests.
+    fn legacy(&self) -> bool {
+        self.microsoft == LIVE_MICROSOFT
+    }
+
+    /// Where device codes are polled and refresh tokens are renewed.
+    fn token_url(&self) -> String {
+        if self.legacy() {
+            LIVE_TOKEN.into()
+        } else {
+            format!("{}/token", self.microsoft)
+        }
+    }
+}
+
+/// The verification page for a device code, with the code prefilled. The `client_id` must ride
+/// along: without it the page ends in `invalid_request` after the player approves. Both values
+/// are percent-encoded outside the unreserved set, so a code can never smuggle extra parameters.
+pub fn device_login_url(user_code: &str, client_id: &str) -> String {
+    fn encode(value: &str) -> String {
+        let mut out = String::with_capacity(value.len());
+        for byte in value.bytes() {
+            match byte {
+                b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+                    out.push(byte as char)
+                }
+                _ => out.push_str(&format!("%{byte:02X}")),
+            }
+        }
+        out
+    }
+    format!(
+        "https://www.microsoft.com/link?otc={}&client_id={}",
+        encode(user_code),
+        encode(client_id)
+    )
 }
 
 fn agent() -> ureq::Agent {
@@ -97,7 +143,7 @@ pub(crate) fn transport_detail(t: &ureq::Transport) -> String {
 }
 
 /// How `send` starts an error of the network itself (no answer at all), as against a refusal.
-const UNREACHABLE: &str = "Could not reach ";
+const UNREACHABLE: &str = "无法连接 ";
 
 /// Whether `error` (from `send`) is the network failing, worth asking again: a phone cuts an
 /// app's network in the background (battery and data savers, a maker's own restrictions) while
@@ -130,7 +176,7 @@ fn while_unreachable<T>(
                 let until = std::time::Instant::now() + RETRY_WAIT;
                 while std::time::Instant::now() < until {
                     if cancelled() {
-                        return Err("Sign-in cancelled.".into());
+                        return Err("登录已取消。".into());
                     }
                     std::thread::sleep(Duration::from_millis(50));
                 }
@@ -153,7 +199,7 @@ fn send(request: ureq::Request, body: Option<Body>, service: &str) -> Result<(u1
         Err(ureq::Error::Status(_, r)) => r,
         Err(ureq::Error::Transport(t)) => {
             return Err(format!(
-                "{UNREACHABLE}{service} ({}). Check your internet connection.",
+                "{UNREACHABLE}{service}（{}）。请检查网络连接。",
                 transport_detail(&t)
             ));
         }
@@ -222,8 +268,12 @@ pub enum Poll {
 
 pub fn device_code(ep: &Endpoints, client_id: &str) -> Result<DeviceCode, String> {
     let (status, v) = send(
-        agent().post(&format!("{}/devicecode", ep.microsoft)),
-        Some(Body::Form(vec![("client_id", client_id), ("scope", SCOPE)])),
+        agent().post(&ep.microsoft),
+        Some(Body::Form(vec![
+            ("client_id", client_id),
+            ("scope", SCOPE),
+            ("response_type", "device_code"),
+        ])),
         "Microsoft",
     )?;
     match (
@@ -250,22 +300,20 @@ pub fn device_code(ep: &Endpoints, client_id: &str) -> Result<DeviceCode, String
 /// The OAuth error codes as messages for the player.
 fn oauth_error(v: &Value) -> String {
     match v.get("error").and_then(Value::as_str) {
-        Some("authorization_declined") => "Sign-in was declined in the browser.".into(),
-        Some("expired_token") => "The sign-in code expired. Start again.".into(),
-        Some("bad_verification_code") => "The sign-in code was not recognised. Start again.".into(),
+        Some("authorization_declined") => "浏览器中拒绝了登录。".into(),
+        Some("expired_token") => "登录代码已过期，请重新开始。".into(),
+        Some("bad_verification_code") => "登录代码无法识别，请重新开始。".into(),
         Some("invalid_grant") => SIGN_IN_AGAIN.into(),
-        Some("invalid_client" | "unauthorized_client") => {
-            "Microsoft refused Starling's app registration (client ID).".into()
-        }
-        Some(other) => format!("Microsoft sign-in failed ({other})."),
-        None => "Microsoft sign-in failed.".into(),
+        Some("invalid_client" | "unauthorized_client") => "Microsoft 拒绝了此客户端 ID。".into(),
+        Some(other) => format!("Microsoft 登录失败（{other}）。"),
+        None => "Microsoft 登录失败。".into(),
     }
 }
 
 /// One poll of the token endpoint while the player signs in.
 pub fn poll(ep: &Endpoints, client_id: &str, code: &DeviceCode) -> Result<Poll, String> {
     let (status, v) = send(
-        agent().post(&format!("{}/token", ep.microsoft)),
+        agent().post(&ep.token_url()),
         Some(Body::Form(vec![
             ("grant_type", "urn:ietf:params:oauth:grant-type:device_code"),
             ("client_id", client_id),
@@ -308,12 +356,12 @@ pub fn wait_for_sign_in(
         let until = std::time::Instant::now() + Duration::from_secs(interval);
         while std::time::Instant::now() < until {
             if cancelled() {
-                return Err("Sign-in cancelled.".into());
+                return Err("登录已取消。".into());
             }
             std::thread::sleep(Duration::from_millis(100));
         }
         if now() > code.expires_at {
-            return Err(lost.unwrap_or_else(|| "The sign-in code expired. Start again.".into()));
+            return Err(lost.unwrap_or_else(|| "登录代码已过期，请重新开始。".into()));
         }
         match poll(ep, client_id, code) {
             Ok(Poll::Pending) => {}
@@ -327,7 +375,7 @@ pub fn wait_for_sign_in(
 
 fn refresh_ms(ep: &Endpoints, client_id: &str, refresh: &str) -> Result<MsTokens, String> {
     let (status, v) = send(
-        agent().post(&format!("{}/token", ep.microsoft)),
+        agent().post(&ep.token_url()),
         Some(Body::Form(vec![
             ("grant_type", "refresh_token"),
             ("client_id", client_id),
@@ -344,11 +392,13 @@ fn refresh_ms(ep: &Endpoints, client_id: &str, refresh: &str) -> Result<MsTokens
 /// The XSTS `XErr` codes, as the official launcher explains them.
 fn xsts_error(code: u64) -> String {
     match code {
-        2148916233 => "This Microsoft account has no Xbox profile yet. Sign in once at xbox.com to create one, then try again.".into(),
-        2148916235 => "Xbox Live is not available in your country or region.".into(),
-        2148916236 | 2148916237 => "This account needs adult verification on xbox.com before it can play.".into(),
-        2148916238 => "This is a child account: an adult has to add it to a Microsoft family first.".into(),
-        other => format!("Xbox Live refused the sign-in (error {other})."),
+        2148916233 => {
+            "此 Microsoft 账号还没有 Xbox 档案。请先在 xbox.com 登录一次创建档案，再重试。".into()
+        }
+        2148916235 => "Xbox Live 在你所在的国家或地区不可用。".into(),
+        2148916236 | 2148916237 => "此账号需要先在 xbox.com 完成成人验证才能游玩。".into(),
+        2148916238 => "这是儿童账号：需要成人先将其加入 Microsoft 家庭。".into(),
+        other => format!("Xbox Live 拒绝了登录（错误 {other}）。"),
     }
 }
 
@@ -380,7 +430,7 @@ fn minecraft_login_progress(
     )?;
     let xbl_token = str_field(&xbl, "Token")
         .filter(|_| status == 200)
-        .ok_or("Xbox Live refused the sign-in.")?;
+        .ok_or("Xbox Live 拒绝了登录。")?;
     progress(SignInStage::XboxSecurity);
     let (status, xsts) = send(
         agent().post(&ep.xsts),
@@ -399,7 +449,7 @@ fn minecraft_login_progress(
         str_field(&xsts, "Token").filter(|_| status == 200),
         claims.and_then(|c| str_field(c, "uhs")),
     ) else {
-        return Err("Xbox Live refused the sign-in.".into());
+        return Err("Xbox Live 拒绝了登录。".into());
     };
     let xuid = claims.and_then(|c| str_field(c, "xid"));
     progress(SignInStage::Minecraft);
@@ -408,7 +458,7 @@ fn minecraft_login_progress(
         Some(Body::Json(
             json!({ "identityToken": format!("XBL3.0 x={uhs};{xsts_token}") }),
         )),
-        "the Minecraft services",
+        "Minecraft 服务",
     )?;
     match (status, str_field(&mc, "access_token")) {
         (200, Some(token)) => Ok(Minecraft {
@@ -423,8 +473,8 @@ fn minecraft_login_progress(
         (403, _) => Err(
             "The Minecraft services refused Starling: its app is not approved by Mojang.".into(),
         ),
-        (429, _) => Err("Too many sign-ins in a short time. Wait a minute and try again.".into()),
-        _ => Err("The Minecraft services refused the sign-in.".into()),
+        (429, _) => Err("短时间内登录次数过多。请等一分钟后重试。".into()),
+        _ => Err("Minecraft 服务拒绝了登录。".into()),
     }
 }
 
@@ -440,10 +490,10 @@ fn owns_game(ep: &Endpoints, token: &str) -> Result<bool, String> {
             token,
         ),
         None,
-        "the Minecraft services",
+        "Minecraft 服务",
     )?;
     if status != 200 {
-        return Err("Could not check which games this account owns.".into());
+        return Err("无法查询此账号拥有哪些游戏。".into());
     }
     Ok(v.get("items")
         .and_then(Value::as_array)
@@ -501,13 +551,15 @@ fn profile(ep: &Endpoints, token: &str) -> Result<Account, String> {
             token,
         ),
         None,
-        "the Minecraft services",
+        "Minecraft 服务",
     )?;
     if status == 404 {
-        return Err("This account has no Minecraft profile yet. Create one at minecraft.net, then sign in again.".into());
+        return Err(
+            "此账号还没有 Minecraft 档案。请先在 minecraft.net 创建，然后重新登录。".into(),
+        );
     }
     let (Some(uuid), Some(name)) = (str_field(&v, "id"), str_field(&v, "name")) else {
-        return Err("Could not read the Minecraft profile.".into());
+        return Err("无法读取 Minecraft 档案。".into());
     };
     let active = |key: &str| {
         v.get(key)
@@ -581,7 +633,7 @@ fn finish_sign_in_progress(
     let mc = minecraft_login_progress(ep, &ms.access, progress)?;
     progress(SignInStage::Ownership);
     if !owns_game(ep, &mc.token)? {
-        return Err("This account doesn't own Minecraft: Java Edition.".into());
+        return Err("此账号未拥有 Minecraft: Java Edition。".into());
     }
     progress(SignInStage::Profile);
     let account = profile(ep, &mc.token)?;
@@ -617,9 +669,7 @@ pub fn fresh(
     let ms = refresh_ms(ep, client_id, &secrets.refresh_token)?;
     let (renewed, secrets) = finish_sign_in(ep, ms)?;
     if renewed.uuid != account.uuid {
-        return Err(
-            "The Microsoft account now has another Minecraft profile. Sign in again.".into(),
-        );
+        return Err("该 Microsoft 账号现在对应另一个 Minecraft 档案。请重新登录。".into());
     }
     Ok((renewed, secrets))
 }
@@ -747,7 +797,7 @@ pub fn session(
         .and_then(|s| serde_json::from_str(&s).ok())
         .ok_or_else(|| {
             format!(
-                "{} is no longer signed in on this device. Sign in again.",
+                "{} 在此设备上已不再处于登录状态。请重新登录。",
                 account.name
             )
         })?;

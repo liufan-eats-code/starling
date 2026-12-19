@@ -997,6 +997,14 @@ impl Game<'_> {
             "commands.publish.started.lan",
             &[Text::translate("chat.square_brackets", &[link])],
         ));
+        // 汉化版联机：同 lan_open，附 IPv6 直连地址。
+        for line in horizon_client::lan::ipv6_hints(port as u16) {
+            self.feedback(line);
+        }
+        if let Some(first) = horizon_client::lan::ipv6_first_address(port as u16) {
+            use horizon_client::clipboard::Clipboard;
+            self.clipboard.set(&first);
+        }
         Ok(port)
     }
     pub(super) fn cmd_unpublish(&mut self) -> R<i32> {

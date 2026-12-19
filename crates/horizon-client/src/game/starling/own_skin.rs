@@ -374,9 +374,7 @@ impl Game<'_> {
         }
         if let Err(e) = self.keep_skin_choice(&choice) {
             log::warn!("Horizon: could not keep the skin: {e}");
-            self.ui
-                .options
-                .skin_warning(format!("Could not keep the skin: {e}"));
+            self.ui.options.skin_warning(format!("无法保存皮肤：{e}"));
         }
     }
 
@@ -389,7 +387,7 @@ impl Game<'_> {
         if !horizon_client::platform::pick_file() {
             self.ui
                 .options
-                .skin_warning("No file picker opened: put the skin in the skins folder".into());
+                .skin_warning("未能打开文件选择器：请把皮肤放进皮肤文件夹".into());
         }
     }
 

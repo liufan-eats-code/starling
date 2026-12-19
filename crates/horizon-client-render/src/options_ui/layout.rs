@@ -305,9 +305,9 @@ impl OptionsUi {
                         39.0,
                         300.0,
                         Text::literal(if keypad {
-                            "Input profile: D-pad / keypad"
+                            "输入方案：方向键 / 小键盘"
                         } else {
-                            "Input profile: Keyboard"
+                            "输入方案：键盘"
                         }),
                         Act::KeyboardProfile,
                     ));
@@ -852,7 +852,7 @@ impl OptionsUi {
                                 w: 40.0,
                                 h: 9.0,
                                 kind: WKind::Text {
-                                    text: Text::literal("Name"),
+                                    text: Text::literal("名称"),
                                     color: 0xFFA0_A0A0,
                                     centered: false,
                                 },
@@ -891,8 +891,8 @@ impl OptionsUi {
                             let tools = x + side * cell + 46.0;
                             for (i, (label, act)) in [
                                 ("Clear", Act::CanvasClear),
-                                ("Plate", Act::CanvasPlate),
-                                ("Import PNG", Act::CanvasImport(id)),
+                                ("底板", Act::CanvasPlate),
+                                ("导入 PNG", Act::CanvasImport(id)),
                             ]
                             .into_iter()
                             .enumerate()

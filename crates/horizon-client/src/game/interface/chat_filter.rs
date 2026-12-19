@@ -99,7 +99,7 @@ fn mute_time(words: &[&str]) -> (Option<i64>, usize) {
 }
 
 /// The reason a temporary ban gives at login.
-const BAN_REASON: &str = "Hate speech in chat (Horizon chat filter)";
+const BAN_REASON: &str = "聊天中的仇恨言论（Horizon 聊天过滤）";
 
 impl Game<'_> {
     /// The hub's events from a filtered text: `ChatFiltered` carried out here, the others logged.
@@ -174,9 +174,7 @@ impl Game<'_> {
             "INFO",
             &format!("[chat-filter] Banned {name} for {hours} hours: {BAN_REASON}"),
         );
-        let reason = literal(&format!(
-            "You're banned for {hours} hours: slurs aren't allowed here."
-        ));
+        let reason = literal(&format!("你已被封禁 {hours} 小时：此处不允许辱骂言论。"));
         let conns: Vec<u32> = self
             .lan
             .as_ref()
@@ -369,8 +367,8 @@ impl Game<'_> {
         };
         let until = time.map(|ms| chat_guard::now_millis() + ms);
         let what = time.map_or_else(
-            || "until unmuted".into(),
-            |ms| format!("for {}", chat_guard::duration_text(ms)),
+            || "直至解除禁言".into(),
+            |ms| format!("持续 {}", chat_guard::duration_text(ms)),
         );
         let why = reason
             .as_deref()

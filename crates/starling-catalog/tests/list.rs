@@ -1,7 +1,7 @@
 //! The catalog's list without its screen or the network: the pages adding up and the finger.
 use starling_catalog::browser::{Kind, Project, SourceId};
 use starling_catalog::list::{
-    friendly, near_end, rows_shown, shown_part, Feed, Scroller, Tail, PAGE, SLOP,
+    Feed, PAGE, SLOP, Scroller, Tail, friendly, near_end, rows_shown, shown_part,
 };
 
 fn project(id: &str) -> Project {
@@ -300,10 +300,7 @@ fn a_dead_network_is_one_plain_sentence_with_no_url_or_os_text() {
         "Download interrupted: connection reset by peer",
     ] {
         let said = friendly(raw, "Something else.");
-        assert_eq!(
-            said,
-            "Couldn't reach the catalog. Check your connection and try again."
-        );
+        assert_eq!(said, "无法连接目录。请检查网络后重试。");
         assert!(!said.contains("http") && !said.contains("os error"));
     }
 }
@@ -324,6 +321,6 @@ fn a_technical_error_gets_the_fallback_and_a_plain_one_stays() {
         ),
         "Couldn't install it."
     );
-    let plain = "Foo needs other projects, which can't be installed from here.";
+    let plain = "Foo 需要其他项目，而这些项目无法从这里安装。";
     assert_eq!(friendly(plain, "Try again."), plain);
 }

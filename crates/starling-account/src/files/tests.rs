@@ -232,10 +232,7 @@ fn a_file_that_is_not_the_listed_one_is_refused() {
         .unwrap()
         .insert("/libs/a.jar".into(), b"something else".to_vec());
     let err = download(&sources(&f), &f.pins, &root, ALL, &|_| {}, &|| false).unwrap_err();
-    assert_eq!(
-        err,
-        "a.jar is not the file Mojang lists (its hash differs)."
-    );
+    assert_eq!(err, "a.jar 不是 Mojang 所列的文件（哈希不一致）。");
     assert!(!root.join("libraries/a/a/1/a.jar").exists());
     // A version JSON Starling does not pin is never used.
     let mut other = f.pins.clone();
@@ -244,7 +241,7 @@ fn a_file_that_is_not_the_listed_one_is_refused() {
     assert!(
         download(&sources(&f), &other, &root2, ALL, &|_| {}, &|| false)
             .unwrap_err()
-            .contains("refused")
+            .contains("拒绝了")
     );
     let _ = std::fs::remove_dir_all(&root);
 }

@@ -275,7 +275,7 @@ impl Game<'_> {
                 if crate::android::import_horizon_android() {
                     offer.horizon = Some(true);
                 } else {
-                    self.imports.say_failed("No folder picker opened".into());
+                    self.imports.say_failed("未能打开文件夹选择器".into());
                 }
             }
             (Card::Horizon(true), _) => {

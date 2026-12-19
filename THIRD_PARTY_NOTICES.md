@@ -624,3 +624,49 @@ Copyright (c) 2026 Ludovic Marie and the Horizon contributors.
   load (`loading_frame_due` in `game/runtime/loading_screen.rs`), from its commit f5cf0231bc.
 - Shadow maps of at most 4096 on Android (`shadow_side_limit` in `gfx/pack_shadow.rs`), from
   `max_shadow` in its `gfx/pack_shadow.rs` and `gfx/native_shadow.rs`.
+## Terracotta （陶瓦联机）
+
+Built-in online play in this localized build is
+[Terracotta](https://github.com/burningtnt/Terracotta) by the Terracotta
+contributors, version 0.4.2, under the GNU Affero General Public License,
+version 3 or (at your option) any later version (AGPL-3.0-or-later). The
+full licence text is in `LICENSE-AGPL-3.0.txt` at the repository root, and
+`LICENSE-AGPL-NOTICE.md` explains how it sits beside this repository's other
+licences. Terracotta's own AGPL exceptions cover shipping its unmodified
+binary without linking to it, or talking to an unmodified copy over its IPC
+interfaces; neither covers the JNI embedding used here, so the host code
+written for it (below) is AGPL-3.0-or-later too, and this localized build is
+distributed under AGPL-3.0-or-later as `LICENSE-AGPL-NOTICE.md` describes.
+Corresponding source: this repository, and Terracotta's at
+<https://github.com/burningtnt/Terracotta> (release v0.4.2).
+
+What is taken from Terracotta, and where:
+
+- `packaging/android/java/net/burningtnt/terracotta/TerracottaAndroidAPI.java`
+  is upstream's `ffi/TerracottaAndroidAPI.java` from v0.4.2, with two
+  modifications made on 2026-12-19 and noted in the file's header as AGPL
+  section 5 requires: (1) in `onVpnServiceStateChanged`, the two places that
+  threw `IllegalStateException` when a VpnService request timed out after 30
+  seconds or was rejected now log, clear `pendingRequest` and return -1,
+  because an exception left pending across that JNI callback can abort the
+  whole process; the timeout path also clears `pendingRequest`, which
+  upstream left set there. (2) `import androidx.annotation.Nullable` and
+  every `@Nullable` annotation were removed, because this build compiles its
+  Java against `android.jar` only, with no AndroidX on the classpath.
+- `libterracotta.so` in the APK (`lib/arm64-v8a/` or `lib/armeabi-v7a/`) is
+  upstream's unmodified release binary, downloaded at build time by
+  `packaging/android/build_apk.py` (`fetch_terracotta`) from
+  <https://github.com/burningtnt/Terracotta/releases/download/v0.4.2/> and
+  pinned by sha256: `terracotta-0.4.2-android-arm64v8a.so` is
+  `fc426710de5f53ae5b6350fdffe1012082992dac5b9d93ea5e86c0e56af5567a` and
+  `terracotta-0.4.2-android-armv7.so` is
+  `a777504e66bff55df4774d953598e33211a05b782fff4a5fd2a5dba254474239`.
+  It embeds EasyTier, whose version Terracotta reports at runtime
+  (`TerracottaManager.versionInfo`).
+
+Host code written for this build, under AGPL-3.0-or-later (headers in each
+file): `packaging/android/java/io/github/juanluci/starling/TerracottaManager.java`
+and `TerracottaVpnService.java`, the Terracotta parts of
+`StarlingActivity.java`, `packaging/android/AndroidManifest.xml` and
+`packaging/android/build_apk.py`, and the game's Terracotta bridge and
+online-play page.

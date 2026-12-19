@@ -63,13 +63,9 @@ pub enum CodeError {
 impl std::fmt::Display for CodeError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(match self {
-            Self::Characters => {
-                "That isn't an invite code: codes are letters and digits in groups."
-            }
-            Self::Typo => "The code has a typo: copy it again from your friend's message.",
-            Self::Version => {
-                "This invite comes from another version of Horizon. Update both games."
-            }
+            Self::Characters => "这不是邀请代码：代码是由字母和数字分组组成的。",
+            Self::Typo => "代码有误：请从你朋友的消息中重新复制。",
+            Self::Version => "此邀请来自另一个版本的 Horizon。请更新双方的游戏。",
         })
     }
 }

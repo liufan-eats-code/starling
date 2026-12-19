@@ -183,6 +183,7 @@ pub mod starling_store;
 pub mod world_geometry;
 pub use horizon_server_files as server;
 pub mod controller_notice;
+pub mod i18n_zh;
 pub mod server_packs;
 pub mod server_perf;
 pub mod shadows;
@@ -198,6 +199,7 @@ pub mod stopwatches;
 pub mod structure_blocks;
 pub mod studio;
 pub mod telemetry;
+pub mod terracotta;
 #[cfg(test)]
 pub(crate) mod test_fixtures;
 pub mod text_display;

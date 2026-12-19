@@ -17,16 +17,16 @@ impl Mode {
     pub const ALL: [Self; 3] = [Self::Crosshair, Self::Tap, Self::Dpad];
     pub fn label(self) -> &'static str {
         match self {
-            Self::Crosshair => "Joystick & aim crosshair",
-            Self::Tap => "Joystick & tap to interact",
-            Self::Dpad => "D-Pad & tap to interact",
+            Self::Crosshair => "摇杆与准星瞄准",
+            Self::Tap => "摇杆与点按交互",
+            Self::Dpad => "方向键与点按交互",
         }
     }
     pub const SCHEMES: [(Self, bool, &str); 4] = [
-        (Self::Crosshair, false, "Joystick & aim crosshair"),
-        (Self::Tap, false, "Joystick & tap to interact"),
-        (Self::Dpad, false, "D-Pad & tap to interact"),
-        (Self::Dpad, true, "D-Pad & aim crosshair"),
+        (Self::Crosshair, false, "摇杆与准星瞄准"),
+        (Self::Tap, false, "摇杆与点按交互"),
+        (Self::Dpad, false, "方向键与点按交互"),
+        (Self::Dpad, true, "方向键与准星瞄准"),
     ];
     pub fn index(self) -> usize {
         match self {
@@ -72,20 +72,20 @@ impl Control {
     ];
     pub fn name(self) -> &'static str {
         match self {
-            Self::Move => "Movement",
-            Self::Sprint => "Sprint",
-            Self::Jump => "Jump / fly up",
-            Self::Sneak => "Sneak / fly down",
-            Self::Attack => "Attack / mine",
-            Self::Use => "Use / place",
-            Self::Chat => "Chat",
-            Self::Pause => "Pause",
-            Self::Settings => "Touch settings",
-            Self::Inventory => "Inventory",
-            Self::Debug => "Debug overlay (F3)",
-            Self::Perspective => "Camera perspective (F5)",
-            Self::Offhand => "Swap hands",
-            Self::Shield => "Raise shield",
+            Self::Move => "移动",
+            Self::Sprint => "疾跑",
+            Self::Jump => "跳跃·上升",
+            Self::Sneak => "潜行·下降",
+            Self::Attack => "攻击·挖掘",
+            Self::Use => "使用·放置",
+            Self::Chat => "聊天",
+            Self::Pause => "暂停",
+            Self::Settings => "触控设置",
+            Self::Inventory => "物品栏",
+            Self::Debug => "调试界面 (F3)",
+            Self::Perspective => "视角 (F5)",
+            Self::Offhand => "交换主副手",
+            Self::Shield => "举盾",
         }
     }
 }
@@ -113,8 +113,8 @@ impl ControlStyle {
     }
     pub fn section_title(self) -> &'static str {
         match self {
-            Self::Mcpe => "MCPE Controls",
-            Self::GoyControl => "GoyControl Controls",
+            Self::Mcpe => "MCPE 控制",
+            Self::GoyControl => "GoyControl 控制",
         }
     }
     pub fn storage_subdir(self) -> &'static str {
@@ -156,9 +156,9 @@ impl JoystickMoveArea {
     ];
     pub fn label(self) -> &'static str {
         match self {
-            Self::MidBottomLeft => "Mid-Bottom Left (Anywhere)",
-            Self::RightSideAnywhere => "Right Side (Ignores Buttons)",
-            Self::AbsoluteFixed => "Joystick in Absolute Place",
+            Self::MidBottomLeft => "中下偏左（任意位置）",
+            Self::RightSideAnywhere => "右侧（忽略按钮）",
+            Self::AbsoluteFixed => "摇杆固定位置",
             Self::FollowFinger => "Follow Finger (Floating)",
         }
     }
@@ -450,8 +450,8 @@ impl InputSelection {
     pub fn label(self) -> &'static str {
         match self {
             Self::Auto => "Auto",
-            Self::Touch => "Touch",
-            Self::KeyboardMouse => "Keyboard & Mouse",
+            Self::Touch => "触控",
+            Self::KeyboardMouse => "键盘与鼠标",
             Self::Controller => "Controller",
         }
     }
@@ -1080,7 +1080,7 @@ impl Settings {
                         parsed.preset_name = stem.to_owned();
                     }
                     if parsed.preset_description.trim().is_empty() {
-                        parsed.preset_description = format!("Saved {} preset", style.label());
+                        parsed.preset_description = format!("已保存的 {} 预设", style.label());
                     }
                     parsed.sanitize();
                     let _ = parsed.save_to(&target);
@@ -1128,7 +1128,7 @@ impl Settings {
                         parsed.preset_name.trim().to_owned()
                     };
                 let description = if parsed.preset_description.trim().is_empty() {
-                    format!("Custom {} layout", style.label())
+                    format!("自定义 {} 布局", style.label())
                 } else {
                     parsed.preset_description.trim().to_owned()
                 };
@@ -1212,13 +1212,13 @@ impl Settings {
         let trimmed_name = new_name.trim();
         let display_name =
             if trimmed_name.is_empty() || trimmed_name.eq_ignore_ascii_case("default") {
-                "Custom Copy".to_owned()
+                "自定义副本".to_owned()
             } else {
                 trimmed_name.chars().take(48).collect()
             };
         let trimmed_desc = new_description.trim();
         let display_desc = if trimmed_desc.is_empty() {
-            format!("Copied from {source_id}")
+            format!("复制自 {source_id}")
         } else {
             trimmed_desc.chars().take(120).collect()
         };
@@ -1259,14 +1259,14 @@ impl Settings {
         if clean == "default" {
             return Err(std::io::Error::new(
                 std::io::ErrorKind::PermissionDenied,
-                "The Default preset is protected and cannot be modified",
+                "默认预设受保护，不能修改",
             ));
         }
         let target = Self::system_dir(game_home, style).join(format!("{clean}.json"));
         if !target.is_file() {
             return Err(std::io::Error::new(
                 std::io::ErrorKind::NotFound,
-                "Preset not found",
+                "未找到预设",
             ));
         }
         let mut preset = Self::load_from(&target);
@@ -1307,7 +1307,7 @@ impl Settings {
         if clean == "default" {
             return Err(std::io::Error::new(
                 std::io::ErrorKind::PermissionDenied,
-                "The Default preset is protected and cannot be deleted",
+                "默认预设受保护，不能删除",
             ));
         }
         std::fs::remove_file(Self::system_dir(game_home, style).join(format!("{clean}.json")))?;
@@ -1343,7 +1343,7 @@ impl Settings {
         (2..=999)
             .map(|n| format!("{name} {n}"))
             .find(|candidate| !taken.contains(&candidate.to_lowercase()))
-            .unwrap_or_else(|| format!("{name} copy"))
+            .unwrap_or_else(|| format!("{name} 副本"))
     }
 
     /// Selects and activates a preset within `style`, preserving both systems' remembered selections.
@@ -1444,7 +1444,7 @@ impl Settings {
         if self.is_default_preset() {
             return Err(std::io::Error::new(
                 std::io::ErrorKind::PermissionDenied,
-                "The Default preset cannot be replaced. Create a new preset instead.",
+                "默认预设不能被替换，请新建预设。",
             ));
         }
         Self::ensure_system_storage(game_home, self.control_style);
@@ -1473,13 +1473,13 @@ impl Settings {
         if trimmed_name.is_empty() {
             return Err(std::io::Error::new(
                 std::io::ErrorKind::InvalidInput,
-                "Preset name cannot be empty",
+                "预设名不能为空",
             ));
         }
         if trimmed_name.eq_ignore_ascii_case("default") {
             return Err(std::io::Error::new(
                 std::io::ErrorKind::PermissionDenied,
-                "Cannot name a preset Default",
+                "预设不能命名为 Default",
             ));
         }
         let style = self.control_style;
@@ -1487,7 +1487,7 @@ impl Settings {
         let shown: String = trimmed_name.chars().take(44).collect();
         let display_name = Self::unique_preset_name(game_home, style, &shown);
         let display_desc: String = if description.trim().is_empty() {
-            format!("Custom {} preset", style.label())
+            format!("自定义 {} 预设", style.label())
         } else {
             description.trim().chars().take(120).collect()
         };
@@ -1552,11 +1552,8 @@ impl Settings {
         let _ = copy.save_to(&active_file);
         Ok(target)
     }
-    pub const PRESETS: [(&'static str, &'static str, &'static str); 1] = [(
-        "default",
-        "Default",
-        "Protected default layout for the active control system",
-    )];
+    pub const PRESETS: [(&'static str, &'static str, &'static str); 1] =
+        [("default", "Default", "当前控制方案的受保护默认布局")];
 
     /// Builds the super-optimized default GoyControl button layout (static buttons, no icons,
     /// custom stroke/shadow/roundness, comfortable touch sizes, dedicated Mouse button, and

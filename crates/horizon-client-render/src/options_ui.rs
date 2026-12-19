@@ -57,13 +57,13 @@ pub(crate) fn shader_folder_note() -> String {
         .join("shaderpacks");
     if cfg!(target_os = "android") {
         if crate::logging::game_home() == crate::logging::private_home() {
-            return "In the app's own files: Open Pack Folder to reach them".into();
+            return "位于应用私有文件中：用「打开资源包文件夹」访问".into();
         }
         if let Ok(shared) = dir.strip_prefix("/storage/emulated/0") {
-            return format!("Folder: {}", shared.display());
+            return format!("文件夹：{}", shared.display());
         }
     }
-    clipped(&format!("Folder: {}", dir.display()), 52)
+    clipped(&format!("文件夹：{}", dir.display()), 52)
 }
 
 /// False only in a game built without the `horizon-extras` feature (docs/forking.md), which says
@@ -638,15 +638,15 @@ impl Opt {
                                     | crate::android_controls::Mode::Tap
                             ) || *split == s.touch.split_controls)
                     })
-                    .map_or("Joystick & aim crosshair", |(_, _, label)| *label)
+                    .map_or("摇杆与准星瞄准", |(_, _, label)| *label)
                     .to_owned(),
             ),
             Opt::TouchCircleSize => Some(format!("{} px", s.touch.circle_size.round())),
             Opt::TouchAttackSide => Some(
                 if s.touch.attack_indicator_left {
-                    "Left"
+                    "左"
                 } else {
-                    "Right"
+                    "右"
                 }
                 .into(),
             ),
@@ -654,7 +654,7 @@ impl Opt {
                 Some(format!("{:.1}%", s.touch.horizontal_margin * 100.0))
             }
             Opt::TouchVerticalMargin => Some(format!("{:.1}%", s.touch.vertical_margin * 100.0)),
-            Opt::AndroidGyroscope => Some(if s.touch.gyroscope { "ON" } else { "OFF" }.into()),
+            Opt::AndroidGyroscope => Some(if s.touch.gyroscope { "开" } else { "关" }.into()),
             Opt::AndroidGyroSensitivity => {
                 Some(format!("{:.0}%", s.touch.gyro_sensitivity * 100.0))
             }
@@ -667,21 +667,26 @@ impl Opt {
             }
             Opt::TouchMouseButton => Some(
                 if s.touch.virtual_mouse_enabled {
-                    "On"
+                    "开"
                 } else {
-                    "Off"
+                    "关"
                 }
                 .into(),
             ),
-            Opt::TouchKeyboardButton => {
-                Some(if s.touch.keyboard_button { "On" } else { "Off" }.into())
-            }
-            Opt::TouchOffhand => Some(if s.touch.offhand_button { "On" } else { "Off" }.into()),
+            Opt::TouchKeyboardButton => Some(
+                if s.touch.keyboard_button {
+                    "开"
+                } else {
+                    "关"
+                }
+                .into(),
+            ),
+            Opt::TouchOffhand => Some(if s.touch.offhand_button { "开" } else { "关" }.into()),
             Opt::TouchShield => Some(
                 if s.touch.shield_button {
-                    "Button"
+                    "按钮"
                 } else {
-                    "Sneak"
+                    "潜行"
                 }
                 .into(),
             ),
@@ -690,74 +695,86 @@ impl Opt {
             }
             Opt::TouchAttackButtonLook => Some(
                 if s.touch.attack_button_look {
-                    "ON"
+                    "开"
                 } else {
-                    "OFF"
+                    "关"
                 }
                 .into(),
             ),
             Opt::TouchControlHub => Some(
                 if s.touch.show_control_hub {
-                    "ON"
+                    "开"
                 } else {
-                    "OFF"
+                    "关"
                 }
                 .into(),
             ),
-            Opt::TouchUiVibration => Some(if s.touch.ui_vibrate { "ON" } else { "OFF" }.into()),
-            Opt::TouchGameVibration => Some(if s.touch.vibrate { "ON" } else { "OFF" }.into()),
+            Opt::TouchUiVibration => Some(if s.touch.ui_vibrate { "开" } else { "关" }.into()),
+            Opt::TouchGameVibration => Some(if s.touch.vibrate { "开" } else { "关" }.into()),
             Opt::TouchCrosshairGestures => Some(
                 if s.touch.crosshair_gestures {
-                    "ON"
+                    "开"
                 } else {
-                    "OFF"
+                    "关"
                 }
                 .into(),
             ),
             Opt::TouchButtonScale => Some(format!("{:.0}%", s.touch.button_scale * 100.0)),
-            Opt::TouchAnalog => Some(if s.touch.analog_movement { "ON" } else { "OFF" }.into()),
-            Opt::TouchInteract => Some(
-                if s.touch.contextual_interact {
-                    "ON"
+            Opt::TouchAnalog => Some(
+                if s.touch.analog_movement {
+                    "开"
                 } else {
-                    "OFF"
+                    "关"
                 }
                 .into(),
             ),
-            Opt::TouchLeftHand => Some(if s.touch.left_handed { "ON" } else { "OFF" }.into()),
-            Opt::TouchSprintButton => Some(if s.touch.sprint_button { "ON" } else { "OFF" }.into()),
-            Opt::TouchSprintToggle => Some(if s.touch.sprint_toggle { "ON" } else { "OFF" }.into()),
+            Opt::TouchInteract => Some(
+                if s.touch.contextual_interact {
+                    "开"
+                } else {
+                    "关"
+                }
+                .into(),
+            ),
+            Opt::TouchLeftHand => Some(if s.touch.left_handed { "开" } else { "关" }.into()),
+            Opt::TouchSprintButton => Some(if s.touch.sprint_button { "开" } else { "关" }.into()),
+            Opt::TouchSprintToggle => Some(if s.touch.sprint_toggle { "开" } else { "关" }.into()),
             Opt::TouchInventoryControls => Some(
                 if s.touch.inventory_controls {
-                    "ON"
+                    "开"
                 } else {
-                    "OFF"
+                    "关"
                 }
                 .into(),
             ),
             Opt::TouchDynamicJoystick => Some(
                 if s.touch.dynamic_joystick {
-                    "ON"
+                    "开"
                 } else {
-                    "OFF"
+                    "关"
                 }
                 .into(),
             ),
             Opt::TouchDynamicAreaX => Some(format!("{:.0}%", s.touch.dynamic_area_x * 100.0)),
             Opt::TouchDynamicAreaY => Some(format!("{:.0}%", s.touch.dynamic_area_y * 100.0)),
-            Opt::TouchSwapJumpSneak => {
-                Some(if s.touch.swap_jump_sneak { "ON" } else { "OFF" }.into())
-            }
-            Opt::AndroidInputSelection => Some(s.touch.input_selection.label().into()),
-            Opt::TouchAutoSprint => Some(
-                if s.touch.sprint_with_joystick {
-                    "ON"
+            Opt::TouchSwapJumpSneak => Some(
+                if s.touch.swap_jump_sneak {
+                    "开"
                 } else {
-                    "OFF"
+                    "关"
                 }
                 .into(),
             ),
-            Opt::TouchAvoidCutout => Some(if s.touch.avoid_cutout { "ON" } else { "OFF" }.into()),
+            Opt::AndroidInputSelection => Some(s.touch.input_selection.label().into()),
+            Opt::TouchAutoSprint => Some(
+                if s.touch.sprint_with_joystick {
+                    "开"
+                } else {
+                    "关"
+                }
+                .into(),
+            ),
+            Opt::TouchAvoidCutout => Some(if s.touch.avoid_cutout { "开" } else { "关" }.into()),
             _ => None,
         };
         if let Some(value) = touch_value {
@@ -3833,7 +3850,7 @@ impl OptionsUi {
             return;
         }
         page.warning = Some(format!(
-            "Not a name: 3 to 16 letters, digits or _ ({} kept)",
+            "名称无效：3–16 个字母、数字或 _（保留 {}）",
             page.saved
         ));
         page.name.set_value(&page.saved);
@@ -4528,23 +4545,23 @@ impl OptionsUi {
                         // Online-mode servers take only the account's name, and the game can't tell
                         // them from the others before it joins.
                         (None, Some(account)) => {
-                            Row::Note(format!("Worlds use this name; servers use {account}"))
+                            Row::Note(format!("世界中使用此名称；服务器使用 {account}"))
                         }
-                        (None, None) => Row::Note(
-                            "Your name in worlds and on servers, from the next one".into(),
-                        ),
+                        (None, None) => {
+                            Row::Note("你在世界与服务器中的名称，下次进入时生效".into())
+                        }
                     });
                 }
                 if self.wardrobe_enabled && page.capes {
                     rows.extend(self.cape_rows());
                     return rows;
                 }
-                let model = if page.choice.slim { "Slim" } else { "Classic" };
+                let model = if page.choice.slim { "纤细" } else { "经典" };
                 let model = button(
                     0.0,
                     0.0,
                     150.0,
-                    Text::literal(format!("Model: {model}")),
+                    Text::literal(format!("模型：{model}")),
                     Act::SkinModel,
                 );
                 // The default skin's model goes with it (Steve's or Alex's, by the UUID).
@@ -4571,12 +4588,12 @@ impl OptionsUi {
                     Some(model),
                 ));
                 let elyby = |width: f32| {
-                    let on = if page.elyby { "ON" } else { "OFF" };
+                    let on = if page.elyby { "开" } else { "关" };
                     button(
                         0.0,
                         0.0,
                         width,
-                        Text::literal(format!("Ely.by Skins: {on}")),
+                        Text::literal(format!("Ely.by 皮肤：{on}")),
                         Act::ElyBySkins,
                     )
                 };
@@ -4615,12 +4632,8 @@ impl OptionsUi {
                 }
                 // Offline play's skins: by the player's name, where nothing else gives one.
                 if page.elyby {
-                    rows.push(Row::Note(
-                        "Ely.by Skins: a player without a skin shows the one".into(),
-                    ));
-                    rows.push(Row::Note(
-                        "their name has on ely.by (yours too, on Default)".into(),
-                    ));
+                    rows.push(Row::Note("Ely.by 皮肤：无皮肤的玩家显示其名称在".into()));
+                    rows.push(Row::Note("ely.by 上对应的皮肤（默认时你也一样）".into()));
                 }
                 rows.extend(layers);
                 rows
@@ -4810,7 +4823,7 @@ impl OptionsUi {
                         0.,
                         0.,
                         150.,
-                        Text::literal("Bedrock Inventory: ").append(on_off(s.bedrock_inventory)),
+                        Text::literal("基岩版物品栏：").append(on_off(s.bedrock_inventory)),
                         Act::BedrockInventory,
                     ),
                     Some(if android {
@@ -4820,7 +4833,7 @@ impl OptionsUi {
                             0.,
                             0.,
                             150.,
-                            Text::literal("Customize Layout..."),
+                            Text::literal("自定义布局…"),
                             Act::CustomButtons,
                         )
                     }),
@@ -4828,7 +4841,7 @@ impl OptionsUi {
                 self.filter_option_rows(rows)
             }
             Page::Touch => {
-                let mut rows = vec![Row::Header("Movement & Look Sensitivity")];
+                let mut rows = vec![Row::Header("移动与视角灵敏度")];
                 rows.push(Row::Big(Opt::TouchMode));
                 rows.extend(pairs(&[
                     Opt::TouchCrosshairGestures,
@@ -4837,13 +4850,13 @@ impl OptionsUi {
                     Opt::TouchSensitivityHorizontal,
                     Opt::TouchSensitivityVertical,
                 ]));
-                rows.push(Row::Header("Control Hub & Feedback"));
+                rows.push(Row::Header("控制中心与反馈"));
                 rows.extend(pairs(&[
                     Opt::TouchControlHub,
                     Opt::TouchUiVibration,
                     Opt::TouchGameVibration,
                 ]));
-                rows.push(Row::Header("HUD Buttons & Layout"));
+                rows.push(Row::Header("HUD 按钮与布局"));
                 rows.extend(pairs(&[
                     Opt::TouchMouseButton,
                     Opt::TouchKeyboardButton,
@@ -4857,7 +4870,7 @@ impl OptionsUi {
                     Opt::TouchSwapJumpSneak,
                     Opt::TouchAvoidCutout,
                 ]));
-                rows.push(Row::Header("Joystick, Actions & Gyroscope"));
+                rows.push(Row::Header("摇杆、动作与陀螺仪"));
                 rows.extend(pairs(&[
                     Opt::TouchAnalog,
                     Opt::TouchSprintButton,
@@ -4875,7 +4888,7 @@ impl OptionsUi {
                         0.0,
                         0.0,
                         310.0,
-                        Text::literal("Customize Touch & GoyControl Layout..."),
+                        Text::literal("自定义触控与 GoyControl 布局…"),
                         Act::TouchLayout,
                     ),
                     None,
@@ -4922,9 +4935,7 @@ impl OptionsUi {
             Page::NativeMod(i) => self.native_rows(s, i),
             Page::NativeGame => native_game_page_rows(s),
             Page::CustomButtons => {
-                let mut rows = vec![Row::Note(
-                    "Buttons of your own: place them in Touch Controls".into(),
-                )];
+                let mut rows = vec![Row::Note("自定义按钮：在触控设置中放置".into())];
                 for b in &s.custom_buttons {
                     rows.push(Row::Buttons(
                         button(
@@ -4944,7 +4955,7 @@ impl OptionsUi {
                     ));
                 }
                 rows.push(Row::Buttons(
-                    button(0.0, 0.0, 310.0, Text::literal("Add Button"), Act::CustomAdd),
+                    button(0.0, 0.0, 310.0, Text::literal("添加按钮"), Act::CustomAdd),
                     None,
                 ));
                 rows
@@ -4971,45 +4982,45 @@ impl OptionsUi {
                     )
                 };
                 let look = match b {
-                    Some(b) if b.image => "Yours",
-                    Some(b) => b.icon.as_deref().unwrap_or("Its Name"),
-                    None => "Its Name",
+                    Some(b) if b.image => "自定义",
+                    Some(b) => b.icon.as_deref().unwrap_or("显示名称"),
+                    None => "显示名称",
                 };
                 vec![
-                    Row::Note("Sends a /command or a chat line when pressed".into()),
+                    Row::Note("按下时发送一条 /命令或聊天消息".into()),
                     Row::SendField,
-                    Row::Note("Or holds a key while pressed".into()),
+                    Row::Note("或在按下期间保持按键".into()),
                     Row::Buttons(
-                        choice("Game Control", CustomPick::Control),
+                        choice("游戏控制", CustomPick::Control),
                         Some(choice("Keyboard Key", CustomPick::Keyboard)),
                     ),
-                    Row::Note("How it looks".into()),
+                    Row::Note("外观".into()),
                     Row::Buttons(
                         button(
                             0.0,
                             0.0,
                             150.0,
-                            Text::literal(format!("Icon: {look}")),
+                            Text::literal(format!("图标：{look}")),
                             Act::Push(Page::CustomPick(id, CustomPick::Icon)),
                         ),
                         Some(button(
                             0.0,
                             0.0,
                             150.0,
-                            Text::literal("Draw or Import..."),
+                            Text::literal("绘制或导入…"),
                             Act::CustomDraw(id),
                         )),
                     ),
-                    Row::Note("While pressed".into()),
+                    Row::Note("按下时".into()),
                     Row::Buttons(
                         button(
                             0.0,
                             0.0,
                             150.0,
                             Text::literal(if b.is_some_and(|b| b.toggle) {
-                                "Type: Toggle"
+                                "类型：切换"
                             } else {
-                                "Type: Hold"
+                                "类型：按住"
                             }),
                             Act::CustomToggle(id),
                         ),
@@ -5018,9 +5029,9 @@ impl OptionsUi {
                             0.0,
                             150.0,
                             Text::literal(if b.is_some_and(|b| b.pressed) {
-                                "Pressed Image: Yours"
+                                "按下图片：自定义"
                             } else {
-                                "Pressed Image..."
+                                "按下图片…"
                             }),
                             Act::CustomDraw(own_buttons::pressed_slot(id)),
                         )),
@@ -5079,7 +5090,7 @@ impl OptionsUi {
                         0.0,
                         0.0,
                         310.0,
-                        Text::literal("No Icon: Its Name"),
+                        Text::literal("无图标：显示名称"),
                         Act::CustomIcon(id, None),
                     ),
                     None,

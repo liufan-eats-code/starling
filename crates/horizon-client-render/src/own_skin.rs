@@ -224,7 +224,7 @@ fn png_size(bytes: &[u8]) -> Option<(u32, u32)> {
 /// Why an image of this size is no skin; None for 64x64 and the legacy 64x32.
 fn size_error(width: u32, height: u32) -> Option<String> {
     (width != 64 || height != 64 && height != 32)
-        .then(|| format!("it is {width}x{height}, and a skin is 64x64 (or 64x32)"))
+        .then(|| format!("图片为 {width}x{height}，皮肤应为 64x64（或 64x32）"))
 }
 
 /// The skins to choose from: the PNG files of `skins` of a skin's size, by name.
@@ -281,29 +281,28 @@ pub(super) fn thumbnail(skins: &Path, file: &str) -> Option<Thumbnail> {
 /// A skin PNG as the game draws it, 64x64 RGBA; why not, for a file that is no skin.
 pub fn decode(bytes: &[u8]) -> Result<Vec<u8>, String> {
     if !is_png(bytes) {
-        return Err("it is not a PNG image".into());
+        return Err("不是 PNG 图片".into());
     }
     // The header first: a photo picked by mistake is not decoded whole.
     if let Some(error) = png_size(bytes).and_then(|(w, h)| size_error(w, h)) {
         return Err(error);
     }
     let (width, height, rgba) =
-        crate::hud::decode_bytes(bytes).map_err(|e| format!("it could not be read ({e})"))?;
+        crate::hud::decode_bytes(bytes).map_err(|e| format!("无法读取（{e}）"))?;
     if let Some(error) = size_error(width, height) {
         return Err(error);
     }
     crate::skins::process_legacy_skin(width, height, &rgba)
-        .ok_or_else(|| format!("it is {width}x{height}, and a skin is 64x64 (or 64x32)"))
+        .ok_or_else(|| format!("图片为 {width}x{height}，皮肤应为 64x64（或 64x32）"))
 }
 
 /// The file `file` of `skins`, read for drawing.
 pub fn load(skins: &Path, file: &str) -> Result<Vec<u8>, String> {
     if !is_file_name(file) {
-        return Err(format!("{file} is not a file of the skins folder"));
+        return Err(format!("{file} 不是皮肤文件夹中的文件"));
     }
-    let bytes =
-        std::fs::read(skins.join(file)).map_err(|e| format!("could not read {file}: {e}"))?;
-    decode(&bytes).map_err(|e| format!("{file} is not a skin: {e}"))
+    let bytes = std::fs::read(skins.join(file)).map_err(|e| format!("无法读取 {file}：{e}"))?;
+    decode(&bytes).map_err(|e| format!("{file} 不是皮肤：{e}"))
 }
 
 /// The file `file` of `skins` as an account's service takes a skin: checked as [`load`] checks
@@ -311,18 +310,18 @@ pub fn load(skins: &Path, file: &str) -> Result<Vec<u8>, String> {
 /// take as it is), so that no text or other chunk of the original file leaves the device.
 pub fn upload_png(skins: &Path, file: &str) -> Result<Vec<u8>, String> {
     if !is_file_name(file) {
-        return Err(format!("{file} is not a file of the skins folder"));
+        return Err(format!("{file} 不是皮肤文件夹中的文件"));
     }
     let mut bytes = Vec::new();
     std::fs::File::open(skins.join(file))
         .and_then(|f| f.take(MAX_UPLOAD + 1).read_to_end(&mut bytes))
-        .map_err(|e| format!("could not read {file}: {e}"))?;
+        .map_err(|e| format!("无法读取 {file}：{e}"))?;
     if bytes.len() as u64 > MAX_UPLOAD {
-        return Err(format!("{file} is larger than 1 MiB"));
+        return Err(format!("{file} 超过 1 MiB"));
     }
-    decode(&bytes).map_err(|e| format!("{file} is not a skin: {e}"))?;
+    decode(&bytes).map_err(|e| format!("{file} 不是皮肤：{e}"))?;
     let (width, height, rgba) =
-        crate::hud::decode_bytes(&bytes).map_err(|e| format!("{file} could not be read ({e})"))?;
+        crate::hud::decode_bytes(&bytes).map_err(|e| format!("{file} 无法读取（{e}）"))?;
     let mut out = Vec::new();
     let mut encoder = png::Encoder::new(&mut out, width, height);
     encoder.set_color(png::ColorType::Rgba);
@@ -330,7 +329,7 @@ pub fn upload_png(skins: &Path, file: &str) -> Result<Vec<u8>, String> {
     encoder
         .write_header()
         .and_then(|mut writer| writer.write_image_data(&rgba))
-        .map_err(|e| format!("{file} could not be written anew ({e})"))?;
+        .map_err(|e| format!("{file} 无法重新写入（{e}）"))?;
     Ok(out)
 }
 

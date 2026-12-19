@@ -361,7 +361,7 @@ fn activity(status: Status, since: Option<u64>) -> Option<Value> {
     let mut assets = json!({"large_image": "horizon", "large_text": "Horizon"});
     let (details, state, party) = match status {
         Status::Off => return None,
-        Status::Menus => ("In the menus", None, None),
+        Status::Menus => ("在菜单中", None, None),
         Status::World {
             play,
             dimension,
@@ -369,24 +369,24 @@ fn activity(status: Status, since: Option<u64>) -> Option<Value> {
         } => {
             if MODE_IMAGES {
                 let (key, text) = match mode {
-                    GameMode::Survival => ("survival", "Survival"),
-                    GameMode::Creative => ("creative", "Creative"),
-                    GameMode::Adventure => ("adventure", "Adventure"),
-                    GameMode::Spectator => ("spectator", "Spectator"),
+                    GameMode::Survival => ("survival", "生存模式"),
+                    GameMode::Creative => ("creative", "创造模式"),
+                    GameMode::Adventure => ("adventure", "冒险模式"),
+                    GameMode::Spectator => ("spectator", "旁观模式"),
                 };
                 assets["small_image"] = key.into();
                 assets["small_text"] = text.into();
             }
             let place = match dimension {
-                Dimension::Overworld => Some("In the Overworld"),
-                Dimension::Nether => Some("In the Nether"),
-                Dimension::End => Some("In the End"),
+                Dimension::Overworld => Some("在主世界"),
+                Dimension::Nether => Some("在下界"),
+                Dimension::End => Some("在末地"),
                 Dimension::Other => None,
             };
             let (details, party) = match play {
-                Play::Singleplayer => ("Singleplayer", None),
-                Play::Multiplayer => ("Multiplayer", None),
-                Play::Hosting { players, max } => ("Hosting a world", Some((players, max))),
+                Play::Singleplayer => ("单人游戏", None),
+                Play::Multiplayer => ("多人游戏", None),
+                Play::Hosting { players, max } => ("正在主持一个世界", Some((players, max))),
             };
             (details, place, party)
         }
@@ -648,30 +648,30 @@ mod tests {
     fn activities_say_what_the_player_does_and_nothing_private() {
         assert_eq!(activity(Status::Off, None), None);
         let menus = activity(Status::Menus, None).unwrap();
-        assert_eq!(menus["details"], "In the menus");
+        assert_eq!(menus["details"], "在菜单中");
         assert!(menus.get("state").is_none() && menus.get("timestamps").is_none());
         assert_eq!(menus["assets"]["large_image"], "horizon");
 
         let single = activity(world(Play::Singleplayer, Dimension::Nether), Some(1000)).unwrap();
-        assert_eq!(single["details"], "Singleplayer");
-        assert_eq!(single["state"], "In the Nether");
+        assert_eq!(single["details"], "单人游戏");
+        assert_eq!(single["state"], "在下界");
         assert_eq!(single["timestamps"]["start"], 1000);
         assert!(single.get("party").is_none());
         assert!(single["assets"].get("small_image").is_none());
 
         let custom = activity(world(Play::Singleplayer, Dimension::Other), Some(1000)).unwrap();
-        assert_eq!(custom["details"], "Singleplayer");
+        assert_eq!(custom["details"], "单人游戏");
         assert!(custom.get("state").is_none());
         assert_eq!(custom["timestamps"]["start"], 1000);
 
         let multi = activity(world(Play::Multiplayer, Dimension::End), Some(5)).unwrap();
-        assert_eq!(multi["details"], "Multiplayer");
-        assert_eq!(multi["state"], "In the End");
+        assert_eq!(multi["details"], "多人游戏");
+        assert_eq!(multi["state"], "在末地");
 
         let host = world(Play::Hosting { players: 3, max: 8 }, Dimension::Overworld);
         let host = activity(host, Some(5)).unwrap();
-        assert_eq!(host["details"], "Hosting a world");
-        assert_eq!(host["state"], "In the Overworld");
+        assert_eq!(host["details"], "正在主持一个世界");
+        assert_eq!(host["state"], "在主世界");
         assert_eq!(host["party"]["size"], json!([3, 8]));
     }
 

@@ -4,7 +4,8 @@ NativeActivity library.
 
 The APK holds the game library, the launcher icon, Starling Visuals and what prepares the game
 files on the phone (the Java launchers in native/ and original exporter classes/sources), and, on
-arm64-v8a, the libadrenotools Vulkan hook libraries for custom GPU drivers. Nothing of
+arm64-v8a, the libadrenotools Vulkan hook libraries for custom GPU drivers, and
+libterracotta.so (Terracotta online play, downloaded pinned by fetch_terracotta). Nothing of
 Minecraft: the resources
 horizon-prepare makes from the player's own copy are made on the phone, or copied there.
 
@@ -23,12 +24,14 @@ HORIZON_ANDROID_KEYSTORE it signs with a debug key kept in target/android.
 """
 
 import argparse
+import hashlib
 import json
 import os
 import re
 import shutil
 import subprocess
 import sys
+import urllib.request
 import zipfile
 from pathlib import Path
 
@@ -60,6 +63,41 @@ TARGETS = {
     "x86_64": ("x86_64-linux-android", "x86_64-linux-android", "x86_64-linux-android"),
 }
 LIBRARY = "horizon_android"
+# Terracotta (陶瓦联机, https://github.com/burningtnt/Terracotta) online play: its native
+# library is not built here but taken unmodified from the upstream release, pinned by
+# version and sha256, and packaged as lib/<abi>/libterracotta.so for the Java API in
+# java/net/burningtnt/terracotta/ to load. AGPL-3.0-or-later; see THIRD_PARTY_NOTICES.md
+# and LICENSE-AGPL-NOTICE.md. The x86 ABIs this script can build get none (upstream
+# publishes x86 builds too, but Starling does not promise emulator play), so online
+# play reports itself unavailable there.
+# To move to a new Terracotta, change the version, the asset names and both hashes
+# together, and re-check the Java API file against that release's ffi/ copy.
+TERRACOTTA_VERSION = "0.4.2"
+TERRACOTTA_ASSETS = {
+    # ABI: (release asset, its sha256)
+    "arm64-v8a": (
+        "terracotta-0.4.2-android-arm64v8a.so",
+        "fc426710de5f53ae5b6350fdffe1012082992dac5b9d93ea5e86c0e56af5567a",
+    ),
+    "armeabi-v7a": (
+        "terracotta-0.4.2-android-armv7.so",
+        "a777504e66bff55df4774d953598e33211a05b782fff4a5fd2a5dba254474239",
+    ),
+}
+# 简体中文汉化版的字体：Geist 无 CJK 字形，中文会显示成方框。四个 Geist 文件在构建时
+# 替换为 Noto Sans SC（OFL，见 crates/horizon-theme/fonts/OFL-NotoSansSC.txt）的静态字重，
+# 这样仓库里不用塞 44 MB 二进制字体。可变字体从 google/fonts 仓库下载并 sha256 钉版，
+# 用 fonttools 实例化 400/500/600（Mono 用 400）。已替换过（文件 >1 MB）则跳过，
+# 本地手动放好的字体不会被覆盖。
+ZH_FONT_URL = ("https://raw.githubusercontent.com/google/fonts/main/ofl/notosanssc/"
+               "NotoSansSC%5Bwght%5D.ttf")
+ZH_FONT_SHA256 = "a3041811a78c361b1de50f953c805e0244951c21c5bd412f7232ef0d899af0da"
+ZH_FONTS = {  # 目标文件: wght
+    "Geist-Regular.ttf": 400,
+    "Geist-Medium.ttf": 500,
+    "Geist-SemiBold.ttf": 600,
+    "GeistMono-Regular.ttf": 400,
+}
 # Every LOAD segment aligned for 16 KB pages, which Android 15 devices may use.
 PAGE_FLAGS = "-C link-arg=-Wl,-z,max-page-size=16384"
 # A BuildId in the library, so the native tombstones in diagnostic ZIPs name it and its frames can be matched to
@@ -284,6 +322,97 @@ def build_adrenotools(ndk, out, abi=ABI):
     )
     libraries["libadrenotools.so"] = adrenotools
     return libraries
+
+
+def _sha256(path):
+    digest = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def fetch_terracotta(out, abi=ABI):
+    """libterracotta.so for `abi` in `out`, downloaded from the pinned Terracotta
+    release (TERRACOTTA_ASSETS) and checked against its sha256, or None for an ABI
+    with no asset pinned. The download is cached in `out` under its release name, so
+    only the first build (or a changed pin) needs the network; a cache entry whose
+    hash does not match the pin is downloaded again. A failed download or a hash
+    mismatch stops the build: packaging a library that is not the pinned upstream
+    one would break both the JNI pairing with the Java API and the licence notices."""
+    asset = TERRACOTTA_ASSETS.get(abi)
+    if asset is None:
+        print(f"build_apk: warning: no Terracotta library pinned for {abi}, "
+              "online play will be unavailable in this APK")
+        return None
+    name, sha256 = asset
+    out = Path(out)
+    out.mkdir(parents=True, exist_ok=True)
+    cached = out / name
+    if not (cached.is_file() and _sha256(cached) == sha256):
+        url = (f"https://github.com/burningtnt/Terracotta/releases/download/"
+               f"v{TERRACOTTA_VERSION}/{name}")
+        print(f"build_apk: downloading Terracotta {TERRACOTTA_VERSION} for {abi}: {url}")
+        part = out / (name + ".part")
+        try:
+            with urllib.request.urlopen(url, timeout=120) as response, open(part, "wb") as f:
+                shutil.copyfileobj(response, f, 1 << 20)
+        except OSError as e:
+            part.unlink(missing_ok=True)
+            sys.exit(f"build_apk: downloading Terracotta from {url} failed: {e}")
+        got = _sha256(part)
+        if got != sha256:
+            part.unlink(missing_ok=True)
+            sys.exit(f"build_apk: {name} sha256 is {got}, pinned {sha256}: "
+                     "refusing to package it")
+        part.replace(cached)
+    # Renamed to what System.loadLibrary("terracotta") looks for; add_code puts it in
+    # the APK as lib/<abi>/libterracotta.so.
+    library = out / "libterracotta.so"
+    shutil.copyfile(cached, library)
+    return library
+
+
+def ensure_zh_fonts():
+    """Replace the Geist fonts with Noto Sans SC static weights for the Chinese
+    build (ZH_FONTS), downloading the pinned variable font once into
+    target/android/zh-fonts. A no-op when the fonts are already replaced."""
+    fonts_dir = ROOT / "crates/horizon-theme/fonts"
+    if all((fonts_dir / name).is_file() and (fonts_dir / name).stat().st_size > 1_000_000
+           for name in ZH_FONTS):
+        return
+    cache = ROOT / "target/android/zh-fonts"
+    cache.mkdir(parents=True, exist_ok=True)
+    variable = cache / "NotoSansSC-wght.ttf"
+    if not (variable.is_file() and _sha256(variable) == ZH_FONT_SHA256):
+        print(f"build_apk: downloading Noto Sans SC for the Chinese fonts: {ZH_FONT_URL}")
+        part = variable.with_suffix(".part")
+        try:
+            with urllib.request.urlopen(ZH_FONT_URL, timeout=180) as response, open(part, "wb") as f:
+                shutil.copyfileobj(response, f, 1 << 20)
+        except OSError as e:
+            part.unlink(missing_ok=True)
+            sys.exit(f"build_apk: downloading Noto Sans SC from {ZH_FONT_URL} failed: {e}")
+        got = _sha256(part)
+        if got != ZH_FONT_SHA256:
+            part.unlink(missing_ok=True)
+            sys.exit(f"build_apk: NotoSansSC[wght].ttf sha256 is {got}, "
+                     f"pinned {ZH_FONT_SHA256}: refusing to use it")
+        part.replace(variable)
+    try:
+        from fontTools import ttLib
+        from fontTools.varLib.instancer import instantiateVariableFont
+    except ImportError:
+        print("build_apk: installing fonttools to instantiate the Chinese fonts")
+        subprocess.check_call(
+            [sys.executable, "-m", "pip", "install", "--quiet", "fonttools"])
+        from fontTools import ttLib
+        from fontTools.varLib.instancer import instantiateVariableFont
+    for name, weight in ZH_FONTS.items():
+        font = ttLib.TTFont(variable)
+        instantiateVariableFont(font, {"wght": weight}, inplace=True)
+        font.save(fonts_dir / name)
+        print(f"build_apk: {name} <- Noto Sans SC wght {weight}")
 
 
 def zip_folder(folder, archive):
@@ -533,6 +662,7 @@ def main():
         if not path.exists():
             sys.exit(f"build_apk: missing {path}")
 
+    ensure_zh_fonts()
     if not args.no_build:
         build_library(args.profile, ndk, sdk, args.abi)
     profile_dir = "debug" if args.profile == "dev" else args.profile
@@ -567,6 +697,11 @@ def main():
     libraries = build_launchers(ndk, out, args.abi)
     # Custom GPU drivers (libadrenotools): arm64-v8a only, beside the launchers.
     libraries.update(build_adrenotools(ndk, out, args.abi))
+    # Terracotta online play's native library, downloaded pinned (fetch_terracotta);
+    # None on an ABI with none pinned, where the game says online play is unavailable.
+    terracotta = fetch_terracotta(out, args.abi)
+    if terracotta is not None:
+        libraries["libterracotta.so"] = terracotta
     libraries[library.name] = library
     libraries.update(rust_dylibs(ndk, built, out))
     if rust_dylib_build():

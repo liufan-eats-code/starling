@@ -128,6 +128,21 @@
             android:name="io.github.juanluci.starling.WorkService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
+        <!-- Terracotta online play's TUN tunnel (TerracottaVpnService): EasyTier needs a
+             VpnService, authorized by the player on first use (TerracottaManager). No
+             android:process: it runs in the game process, where the Terracotta singleton
+             and the held tunnel descriptor live, and no foregroundServiceType: the system
+             keeps a VPN service and shows its own notification. A VpnService needs no
+             uses-permission of its own; INTERNET and ACCESS_NETWORK_STATE above cover
+             the traffic. -->
+        <service
+            android:name="io.github.juanluci.starling.TerracottaVpnService"
+            android:exported="false"
+            android:permission="android.permission.BIND_VPN_SERVICE">
+            <intent-filter>
+                <action android:name="android.net.VpnService" />
+            </intent-filter>
+        </service>
         <!-- The downloaded update, for the installer only (UpdateProvider). -->
         <provider
             android:name="io.github.juanluci.starling.UpdateProvider"

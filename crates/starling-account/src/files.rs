@@ -185,14 +185,14 @@ fn fetch_checked(url: &str, sha1: &str, name: &str) -> Result<Vec<u8>, String> {
             ureq::Error::Status(code, _) => {
                 if may_pass(code) {
                     Failure::Again(format!(
-                        "Mojang's server refused {name} ({code}). Try again in a few minutes."
+                        "Mojang 服务器拒绝了 {name}（{code}）。请过几分钟后重试。"
                     ))
                 } else {
-                    Failure::Final(format!("Mojang's server refused {name} ({code})."))
+                    Failure::Final(format!("Mojang 服务器拒绝了 {name}（{code}）。"))
                 }
             }
             ureq::Error::Transport(t) => Failure::Again(format!(
-                "Could not download {name} ({}). Check your internet connection.",
+                "无法下载 {name}（{}）。请检查网络连接。",
                 crate::transport_detail(&t)
             )),
         })?;
@@ -200,14 +200,12 @@ fn fetch_checked(url: &str, sha1: &str, name: &str) -> Result<Vec<u8>, String> {
         response
             .into_reader()
             .read_to_end(&mut body)
-            .map_err(|_| Failure::Again(format!("The download of {name} was cut off.")))?;
+            .map_err(|_| Failure::Again(format!("{name} 的下载中断了。")))?;
         Ok(body)
     })?;
     match sha1_hex(&body) {
         actual if actual == sha1 => Ok(body),
-        _ => Err(format!(
-            "{name} is not the file Mojang lists (its hash differs)."
-        )),
+        _ => Err(format!("{name} 不是 Mojang 所列的文件（哈希不一致）。")),
     }
 }
 
@@ -266,22 +264,22 @@ pub fn download(
             let data = fetch_checked(
                 &format!("{}/v1/packages/{sha1}/{v}.json", sources.meta),
                 sha1,
-                &format!("the {v} version file"),
+                &format!("{v} 版本文件"),
             )?;
             write_file(&manifest_path, &data)?;
             data
         }
     };
-    let json: Value = serde_json::from_slice(&manifest)
-        .map_err(|_| format!("The {v} version file is not valid JSON."))?;
+    let json: Value =
+        serde_json::from_slice(&manifest).map_err(|_| format!("{v} 版本文件不是有效的 JSON。"))?;
     let download = |key: &str, path: PathBuf, pinned: &str| -> Result<Item, String> {
         let d = &json["downloads"][key];
         let (Some(url), Some(sha1)) = (d["url"].as_str(), d["sha1"].as_str()) else {
-            return Err(format!("The {v} version file lists no {key} download."));
+            return Err(format!("{v} 版本文件未列出 {key} 的下载。"));
         };
         if sha1 != pinned {
             return Err(format!(
-                "The {v} version file lists another {key} jar than Starling pins."
+                "{v} 版本文件所列的 {key} jar 与 Starling 固定的版本不同。"
             ));
         }
         Ok(Item {
@@ -327,19 +325,19 @@ pub fn download(
             index["url"].as_str(),
             index["sha1"].as_str(),
         ) else {
-            return Err(format!("The {v} version file lists no asset index."));
+            return Err(format!("{v} 版本文件未列出资源索引。"));
         };
         let index_path = root.join("assets/indexes").join(format!("{id}.json"));
         let data = match std::fs::read(&index_path) {
             Ok(data) if sha1_hex(&data) == sha1 => data,
             _ => {
-                let data = fetch_checked(url, sha1, "the asset index")?;
+                let data = fetch_checked(url, sha1, "资源索引")?;
                 write_file(&index_path, &data)?;
                 data
             }
         };
         let objects: Value =
-            serde_json::from_slice(&data).map_err(|_| "The asset index is not valid JSON.")?;
+            serde_json::from_slice(&data).map_err(|_| "资源索引不是有效的 JSON。")?;
         for object in objects["objects"]
             .as_object()
             .into_iter()
@@ -441,7 +439,7 @@ fn fetch_all(
         return Err(e);
     }
     if cancelled() {
-        return Err("The download was cancelled.".into());
+        return Err("下载已取消。".into());
     }
     Ok(())
 }

@@ -46,9 +46,9 @@ fn phone_drop_info(data: bool, folder: Option<&std::path::Path>) -> String {
     let shown = folder.strip_prefix("/storage/emulated/0").unwrap_or(folder);
     let shown = shown.display();
     if data {
-        format!("Put data packs in {shown}/datapacks, mods in {shown}/horizon-mods")
+        format!("把数据包放进 {shown}/datapacks，模组放进 {shown}/horizon-mods")
     } else {
-        format!("Put packs in {shown}/resourcepacks")
+        format!("把资源包放进 {shown}/resourcepacks")
     }
 }
 /// The footer's first button is 150 wide. With a Catalog button the two share that width, a gap
@@ -56,7 +56,7 @@ fn phone_drop_info(data: bool, folder: Option<&std::path::Path>) -> String {
 const HALF_BUTTON: f32 = 73.0;
 /// Open Folder's label when it shares the slot with Catalog: the longer ones ("Open Pack Folder")
 /// don't fit half a button, and a label that doesn't fit scrolls.
-pub(crate) const SHORT_OPEN_FOLDER: &str = "Open Folder";
+pub(crate) const SHORT_OPEN_FOLDER: &str = "打开文件夹";
 /// The footer's first slot, at `x`: Open Folder's width and, when the page has a Catalog button,
 /// its x and width. Open Folder keeps the left half and Catalog takes the right.
 pub(crate) fn open_folder_slot(x: f32, catalog: bool) -> (f32, Option<(f32, f32)>) {
@@ -622,7 +622,7 @@ impl PackScreen {
     fn title(&self) -> Text {
         if self.data {
             // Starling: the world's content mods are chosen here too.
-            Text::literal("Select Mods and Data Packs")
+            Text::literal("选择模组与数据包")
         } else {
             self.title.clone()
         }
@@ -2490,20 +2490,20 @@ mod catalog_button_tests {
         let info = |data, folder: &str| phone_drop_info(data, Some(Path::new(folder)));
         assert_eq!(
             info(false, "/storage/emulated/0/Starling"),
-            "Put packs in Starling/resourcepacks"
+            "把资源包放进 Starling/resourcepacks"
         );
         assert_eq!(
             info(false, "/storage/emulated/0/StarlingPreview"),
-            "Put packs in StarlingPreview/resourcepacks"
+            "把资源包放进 StarlingPreview/resourcepacks"
         );
         assert_eq!(
             info(true, "/storage/emulated/0/StarlingPreview"),
-            "Put data packs in StarlingPreview/datapacks, mods in StarlingPreview/horizon-mods"
+            "把数据包放进 StarlingPreview/datapacks，模组放进 StarlingPreview/horizon-mods"
         );
         // Another user's storage: the whole path, the root isn't what a file manager opens on.
         assert_eq!(
             info(false, "/storage/emulated/10/Starling"),
-            "Put packs in /storage/emulated/10/Starling/resourcepacks"
+            "把资源包放进 /storage/emulated/10/Starling/resourcepacks"
         );
     }
 

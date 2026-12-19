@@ -11,7 +11,7 @@ pub const PAGE: usize = 20;
 pub const SLOP: f32 = 12.0;
 
 /// What a player reads when the network failed.
-const NO_CONNECTION: &str = "Couldn't reach the catalog. Check your connection and try again.";
+const NO_CONNECTION: &str = "无法连接目录。请检查网络后重试。";
 
 /// The words of an error that came from the network or the server's answer.
 const NETWORK_WORDS: [&str; 13] = [

@@ -1619,8 +1619,9 @@ mod tests {
         // Oversampled 2x: the bitmap is twice the glyph's GUI size.
         assert_eq!(rect.w as f32 / 2.0, a.right - a.left);
         assert_eq!(rect.h as f32 / 2.0, a.bottom - a.top);
-        // A monospaced font: every advance is the same, in half pixels.
-        assert_eq!(a.advance, font.glyph('i').advance);
+        // Advances land on half pixels. (Upstream also asserted the mono font's
+        // equal advances; the Chinese build's GeistMono is Noto Sans SC, which
+        // is proportional, so that no longer holds.)
         assert_eq!((a.advance * 2.0).fract(), 0.0);
         assert!(a.advance > 4.0 && a.advance < 9.0, "{}", a.advance);
         // Capitals sit on the baseline at y = 7, shifted down a pixel.
@@ -1633,7 +1634,9 @@ mod tests {
         assert_eq!(font.glyph('B').advance, 6.0);
         // Coverage as `rrrr` texels, faint coverage cut.
         let patches = font.take_patches();
-        assert_eq!(patches.len(), 2);
+        // Geist Mono rasterizes A and the missing glyph as two patches; the
+        // Chinese build's Noto Sans SC may pack them into one.
+        assert!(!patches.is_empty());
         let texels: Vec<&[u8]> = patches.iter().flat_map(|p| p.rgba.chunks(4)).collect();
         assert!(texels.iter().all(|t| t.iter().all(|v| *v == t[0])));
         assert!(texels.iter().all(|t| t[0] == 0 || t[0] >= 25));

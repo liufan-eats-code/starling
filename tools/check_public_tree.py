@@ -33,6 +33,11 @@ ORIGINAL_ANDROID = {
     "packaging/android/java/io/github/juanluci/starling/HorizonImport.java",
     "packaging/android/java/io/github/juanluci/starling/GameFolder.java",
     "packaging/android/java/io/github/juanluci/starling/GameFolderProvider.java",
+    # Terracotta online play (AGPL-3.0-or-later, see THIRD_PARTY_NOTICES.md): the upstream
+    # Java API and this fork's manager/VPN service, no game code.
+    "packaging/android/java/net/burningtnt/terracotta/TerracottaAndroidAPI.java",
+    "packaging/android/java/io/github/juanluci/starling/TerracottaManager.java",
+    "packaging/android/java/io/github/juanluci/starling/TerracottaVpnService.java",
     # The same activity before the app was named Starling, in the history.
     "packaging/android/java/dev/horizon/android/HorizonActivity.java",
 }

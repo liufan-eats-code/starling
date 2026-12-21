@@ -790,11 +790,12 @@ impl Lan {
     pub fn bind(address: Option<std::net::IpAddr>, port: u16) -> io::Result<TcpListener> {
         // 默认（未指定地址、非测试回环）双栈监听：一个端口同时接 IPv4 与 IPv6，
         // 朋友可填房主的公网 IPv6 直连；双栈失败（无 IPv6 的环境）回退 IPv4。
-        if address.is_none() && !test_loopback() {
-            if let Ok(listener) = dual_stack_bind(port) {
-                listener.set_nonblocking(true)?;
-                return Ok(listener);
-            }
+        if address.is_none()
+            && !test_loopback()
+            && let Ok(listener) = dual_stack_bind(port)
+        {
+            listener.set_nonblocking(true)?;
+            return Ok(listener);
         }
         let bind = address.unwrap_or_else(|| {
             if test_loopback() {

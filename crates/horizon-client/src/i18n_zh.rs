@@ -6029,15 +6029,16 @@ fn translate(text: &str) -> Option<String> {
         }
     }
     // “All (3)” → “全部 (3)”：只译前缀，保留计数。
-    if let Some(pos) = text.rfind(" (") {
-        if text.ends_with(')') {
-            let (head, tail) = text.split_at(pos);
-            let num = &tail[2..tail.len() - 1];
-            if !num.is_empty() && num.chars().all(|c| c.is_ascii_digit() || c == ',') {
-                if let Some(h) = translate(head) {
-                    return Some(format!("{h} ({num})"));
-                }
-            }
+    if let Some(pos) = text.rfind(" (")
+        && text.ends_with(')')
+    {
+        let (head, tail) = text.split_at(pos);
+        let num = &tail[2..tail.len() - 1];
+        if !num.is_empty()
+            && num.chars().all(|c| c.is_ascii_digit() || c == ',')
+            && let Some(h) = translate(head)
+        {
+            return Some(format!("{h} ({num})"));
         }
     }
     // “a · b · c” / “a • b”：逐段翻译再拼回（至少一段命中才算）。
@@ -6060,28 +6061,11 @@ fn translate(text: &str) -> Option<String> {
             }
         }
     }
-    if text.contains(" · ") {
-        let mut changed = false;
-        let joined = text
-            .split(" · ")
-            .map(|seg| match translate(seg) {
-                Some(z) => {
-                    changed = true;
-                    z
-                }
-                None => seg.to_owned(),
-            })
-            .collect::<Vec<_>>()
-            .join(" · ");
-        if changed {
-            return Some(joined);
-        }
-    }
     // “Label: value”：只译标签部分。
-    if let Some((head, tail)) = text.split_once(": ") {
-        if let Some(h) = lookup(head) {
-            return Some(format!("{h}：{tail}"));
-        }
+    if let Some((head, tail)) = text.split_once(": ")
+        && let Some(h) = lookup(head)
+    {
+        return Some(format!("{h}：{tail}"));
     }
     // 子串兜底：整词边界替换，避免把 Gameplay 切成「游戏play」。
     {
@@ -6095,12 +6079,9 @@ fn translate(text: &str) -> Option<String> {
             let mut out = String::new();
             let mut rest = s.as_str();
             while let Some(pos) = rest.find(en) {
-                let before_ok = rest[..pos]
-                    .chars()
-                    .next_back()
-                    .map_or(true, |c| !wordish(c));
+                let before_ok = rest[..pos].chars().next_back().is_none_or(|c| !wordish(c));
                 let after = &rest[pos + en.len()..];
-                let after_ok = after.chars().next().map_or(true, |c| !wordish(c));
+                let after_ok = after.chars().next().is_none_or(|c| !wordish(c));
                 if before_ok && after_ok {
                     out.push_str(&rest[..pos]);
                     out.push_str(zh);

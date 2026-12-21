@@ -6019,6 +6019,35 @@ fn match_template(pattern: &str, zh: &str, text: &str) -> Option<String> {
 }
 
 fn translate(text: &str) -> Option<String> {
+    // § 格式码不是文案：逐段翻译、原样保留格式码（"§6Options..." → "§6选项…"），
+    // 否则带颜色码的文案永远命中不了映射表。
+    if text.contains('\u{a7}') {
+        let mut out = String::new();
+        let mut rest = text;
+        let mut changed = false;
+        while let Some(pos) = rest.find('\u{a7}') {
+            let (seg, tail) = rest.split_at(pos);
+            match translate(seg) {
+                Some(z) => {
+                    changed = true;
+                    out.push_str(&z);
+                }
+                None => out.push_str(seg),
+            }
+            // § 加其后一个字符是格式码；末尾孤 § 原样保留。
+            let code_len = tail.char_indices().nth(2).map_or(tail.len(), |(i, _)| i);
+            out.push_str(&tail[..code_len]);
+            rest = &tail[code_len..];
+        }
+        match translate(rest) {
+            Some(z) => {
+                changed = true;
+                out.push_str(&z);
+            }
+            None => out.push_str(rest),
+        }
+        return changed.then_some(out);
+    }
     if let Some(z) = lookup(text) {
         return Some(z.to_string());
     }
@@ -6149,5 +6178,8 @@ mod tests {
         );
         assert_eq!(tr_owned("All (3)"), "全部 (3)");
         assert_eq!(tr_owned("未知文本"), "未知文本");
+        // § 格式码保留、文案照译。
+        assert_eq!(tr_owned("\u{a7}6Options..."), "\u{a7}6选项\u{2026}");
+        assert_eq!(tr_owned("\u{a7}lA\u{a7}r\u{a7}"), "\u{a7}lA\u{a7}r\u{a7}");
     }
 }

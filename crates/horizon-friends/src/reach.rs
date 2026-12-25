@@ -365,7 +365,7 @@ mod tests {
             r.endpoints()[0],
             "203.0.113.5:40123".parse::<SocketAddr>().unwrap()
         );
-        assert!(r.summary().contains("UPnP (203.0.113.5:40123)"));
+        assert!(r.summary().contains("通过 UPnP 打开端口 (203.0.113.5:40123)"));
         // The router didn't say its address: STUN's is used.
         r.mapping = Some(Mapping::granted(
             Method::NatPmp,

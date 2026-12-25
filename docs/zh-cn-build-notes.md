@@ -75,3 +75,5 @@
 覆盖文件后按上游 README 的 Build from source / packaging/android/build_apk.py 构建；
 或推到自己的 fork 用仓库自带 GitHub Actions（android.yml）出 APK。
 签名与上游不同，覆盖安装需先卸载（存档在 Starling 文件夹，不受影响）。
+
+<!-- CI 触发：fork Actions 重新启用后补跑 cadfacb 的 checks/android。 -->

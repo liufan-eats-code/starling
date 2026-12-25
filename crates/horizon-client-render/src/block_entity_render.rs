@@ -126,6 +126,22 @@ fn extended_christmas() -> bool {
         now.month() == 12 && (24..=26).contains(&now.day())
     })
 }
+/// The chest texture to draw: the christmas sprite on 24-26 December when
+/// the atlas has it, else the chest's own (a pack without christmas sprites,
+/// and the cache tests' fixture atlas, keep the normal texture).
+fn chest_texture<'a>(scene: &Scene, block: &str, part: ChestPart, texture: &'a str) -> &'a str {
+    if matches!(block, "chest" | "trapped_chest") && extended_christmas() {
+        let christmas = match part {
+            ChestPart::Single => "entity/chest/christmas",
+            ChestPart::Left => "entity/chest/christmas_left",
+            ChestPart::Right => "entity/chest/christmas_right",
+        };
+        if scene.sprites.contains_key(christmas) {
+            return christmas;
+        }
+    }
+    texture
+}
 fn pack_color(rgb: u32, alpha: u32, brightness: f32) -> u32 {
     let c = |shift: u32| (((rgb >> shift) & 255) as f32 * brightness) as u32;
     alpha << 24 | c(0) << 16 | c(8) << 8 | c(16)
@@ -2403,17 +2419,7 @@ impl BlockEntityRenderer {
                     let light = scene.world.light(other[0], other[1], other[2]);
                     *packed = (*packed >> 4).max(light >> 4) << 4 | (*packed & 15).max(light & 15);
                 }
-                let texture = if matches!(block.as_str(), "chest" | "trapped_chest")
-                    && extended_christmas()
-                {
-                    match part {
-                        ChestPart::Single => "entity/chest/christmas",
-                        ChestPart::Left => "entity/chest/christmas_left",
-                        ChestPart::Right => "entity/chest/christmas_right",
-                    }
-                } else {
-                    *texture
-                };
+                let texture = chest_texture(scene, block, *part, texture);
                 add_sprite(texture);
             }
             Kind::Shulker { texture, .. } if options.shulker_boxes => {
@@ -2831,17 +2837,7 @@ impl BlockEntityRenderer {
             } => {
                 // ChestRenderer.getChestMaterial: normal and trapped chests use the christmas
                 // sprites on 24-26 December. Copper and ender chests keep theirs.
-                let texture = if matches!(block.as_str(), "chest" | "trapped_chest")
-                    && extended_christmas()
-                {
-                    match part {
-                        ChestPart::Single => "entity/chest/christmas",
-                        ChestPart::Left => "entity/chest/christmas_left",
-                        ChestPart::Right => "entity/chest/christmas_right",
-                    }
-                } else {
-                    *texture
-                };
+                let texture = chest_texture(scene, block, *part, texture);
                 // Trapped and ender chests have models of their own when a `.jem` reshapes
                 // them; copper chests have no CEM name and draw vanilla's chest.
                 let shapes: &BlockEntityShapes =

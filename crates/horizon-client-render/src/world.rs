@@ -800,6 +800,13 @@ impl Default for HealthRules {
     }
 }
 
+/// A block entity's fields kept beside its model ([`World::block_entity_extras`]).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct BlockEntityExtras {
+    pub source: Option<horizon_core::nbt::Tag>,
+    pub pending_loot: Option<crate::chunk::PendingContainerLoot>,
+}
+
 #[cfg(test)]
 mod tests {
     use super::{DirtySections, Weather, World};
@@ -937,11 +944,4 @@ mod tests {
         assert!(!world.may_hold([0, 400, 0], [0, 401, 0], nine));
         assert!(world.may_hold([0, 400, 0], [0, 401, 0], |s| s.0 == 0));
     }
-}
-
-/// A block entity's fields kept beside its model ([`World::block_entity_extras`]).
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct BlockEntityExtras {
-    pub source: Option<horizon_core::nbt::Tag>,
-    pub pending_loot: Option<crate::chunk::PendingContainerLoot>,
 }

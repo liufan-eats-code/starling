@@ -91,7 +91,7 @@ fn brief_of(capture: &Capture) -> Vec<String> {
 
 fn mean(values: impl Iterator<Item = f64>) -> Option<f64> {
     let (sum, n) = values.fold((0.0, 0u32), |(s, n), v| (s + v, n + 1));
-    (n > 0).then(|| sum / f64::from(n))
+    (n > 0).then_some(sum / f64::from(n))
 }
 
 #[cfg(test)]

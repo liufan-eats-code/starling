@@ -1830,6 +1830,12 @@ pub fn main(app: AndroidApp, hooks: Start) {
     if let Err(error) = (hooks.platform)() {
         panic!("Sunrise: {error}");
     }
+    // Play with Friends 的邀请码解析器（`friend:` 地址走隧道加入）：桌面版由
+    // horizon-official 注册，安卓没有那层，这里在游戏启动前注册，大厅「好友」按钮才可点。
+    #[cfg(feature = "friends")]
+    if let Err(e) = horizon_hooks::register(&horizon_friends::game::HOOKS) {
+        log::warn!("Horizon: Play with Friends did not register: {e}");
+    }
     crate::preparer::remove_wasm_std();
     (hooks.start)();
     finish_and_exit()

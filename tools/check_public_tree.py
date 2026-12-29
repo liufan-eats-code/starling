@@ -45,6 +45,11 @@ ORIGINAL_ANDROID = {
     "packaging/android/java/io/github/juanluci/starling/SunriseImport.java",
     "packaging/android/java/io/github/juanluci/starling/GameFolder.java",
     "packaging/android/java/io/github/juanluci/starling/GameFolderProvider.java",
+    # Terracotta online play (AGPL-3.0-or-later, see THIRD_PARTY_NOTICES.md): the upstream
+    # Java API and this fork's manager/VPN service, no game code.
+    "packaging/android/java/net/burningtnt/terracotta/TerracottaAndroidAPI.java",
+    "packaging/android/java/io/github/juanluci/starling/TerracottaManager.java",
+    "packaging/android/java/io/github/juanluci/starling/TerracottaVpnService.java",
     # The same activity before the app was named Starling, in the history.
     "packaging/android/java/dev/sunrise/android/SunriseActivity.java",
     # The history's own names for that activity and for SunriseImport.java, from before the Sunrise rename (a push

@@ -33,9 +33,10 @@ fn route(mock: &mut Mock, method: &str, path: &str, auth: &str, body: &str) -> (
             .map(|(_, v)| v.replace('+', " ").replace("%3A", ":").replace("%20", " "))
     };
     match (method, path) {
-        ("POST", "/ms/devicecode") => {
+        ("POST", "/ms") => {
             assert_eq!(form("client_id").as_deref(), Some("test-client"));
             assert_eq!(form("scope").as_deref(), Some(SCOPE));
+            assert_eq!(form("response_type").as_deref(), Some("device_code"));
             reply(
                 200,
                 json!({"user_code": "ABCD-EFGH", "device_code": "dev-1", "verification_uri": "https://www.microsoft.com/link", "expires_in": 900, "interval": 1}),
@@ -256,7 +257,7 @@ fn the_whole_chain() {
     assert_eq!(
         paths,
         [
-            "/ms/devicecode",
+            "/ms",
             "/ms/token",
             "/ms/token",
             "/ms/token",
@@ -350,28 +351,28 @@ fn refusals_have_messages() {
     assert!(
         finish_sign_in(&ep, tokens())
             .unwrap_err()
-            .contains("no Xbox profile")
+            .contains("还没有 Xbox 档案")
     );
     let (_, ep) = mock(|m| m.xerr = Some(2148916238));
     assert!(
         finish_sign_in(&ep, tokens())
             .unwrap_err()
-            .contains("child account")
+            .contains("儿童账号")
     );
     let (_, ep) = mock(|m| m.owns_game = false);
     assert_eq!(
         finish_sign_in(&ep, tokens()).unwrap_err(),
-        "This account doesn't own Minecraft: Java Edition."
+        "此账号未拥有 Minecraft: Java Edition。"
     );
     let (_, ep) = mock(|m| m.no_profile = true);
     assert!(
         finish_sign_in(&ep, tokens())
             .unwrap_err()
-            .contains("no Minecraft profile")
+            .contains("还没有 Minecraft 档案")
     );
     assert_eq!(
         oauth_error(&json!({"error": "authorization_declined"})),
-        "Sign-in was declined in the browser."
+        "浏览器中拒绝了登录。"
     );
     // Nothing listening: a message, not a URL.
     let dead = Endpoints {
@@ -380,13 +381,10 @@ fn refusals_have_messages() {
     };
     let error = device_code(&dead, "x").unwrap_err();
     assert!(
-        error.starts_with("Could not reach Microsoft (connection failed"),
+        error.starts_with("无法连接 Microsoft（connection failed"),
         "{error}"
     );
-    assert!(
-        error.ends_with("). Check your internet connection."),
-        "{error}"
-    );
+    assert!(error.ends_with("）。请检查网络连接。"), "{error}");
     assert!(!error.contains("127.0.0.1"), "no URL: {error}");
 }
 
@@ -396,7 +394,7 @@ fn cancelling_stops_the_wait() {
     let code = device_code(&ep, "test-client").unwrap();
     assert_eq!(
         wait_for_sign_in(&ep, "test-client", &code, &|| true).unwrap_err(),
-        "Sign-in cancelled."
+        "登录已取消。"
     );
 }
 
@@ -464,10 +462,30 @@ fn the_session_renews_and_saves_itself() {
 }
 
 #[test]
-fn the_app_is_starlings_and_asks_for_two_scopes() {
+fn the_legacy_msa_flow_asks_for_two_scopes() {
     if std::env::var_os("STARLING_MSA_CLIENT_ID").is_none() {
         assert_eq!(client_id().as_deref(), Some(CLIENT_ID));
     }
+    assert_eq!(CLIENT_ID, "00000000402b5328");
     assert_eq!(SCOPE, "XboxLive.signin offline_access");
-    assert!(Endpoints::live().microsoft.contains("/consumers/"));
+    let live = Endpoints::live();
+    assert_eq!(live.microsoft, "https://login.live.com/oauth20_connect.srf");
+    assert!(live.legacy());
+    assert_eq!(live.token_url(), "https://login.live.com/oauth20_token.srf");
+    // A mock endpoint keeps the v2-style token path.
+    let mock = Endpoints {
+        microsoft: "http://127.0.0.1:9/ms".into(),
+        ..Endpoints::live()
+    };
+    assert!(!mock.legacy());
+    assert_eq!(mock.token_url(), "http://127.0.0.1:9/ms/token");
+    assert_eq!(
+        device_login_url("ABCD-EFGH", CLIENT_ID),
+        "https://www.microsoft.com/link?otc=ABCD-EFGH&client_id=00000000402b5328"
+    );
+    // Nothing in a code can smuggle extra query parameters.
+    assert_eq!(
+        device_login_url("A&B=C", "x y"),
+        "https://www.microsoft.com/link?otc=A%26B%3DC&client_id=x%20y"
+    );
 }

@@ -379,7 +379,7 @@ impl crate::game::ClientGame<'_> {
             self.client
                 .chat_ui
                 .options
-                .skin_warning(format!("Could not keep the skin: {e}"));
+                .skin_warning(format!("无法保存皮肤：{e}"));
         }
     }
 
@@ -393,7 +393,7 @@ impl crate::game::ClientGame<'_> {
             self.client
                 .chat_ui
                 .options
-                .skin_warning("No file picker opened: put the skin in the skins folder".into());
+                .skin_warning("未能打开文件选择器：请把皮肤放进皮肤文件夹".into());
         }
     }
 

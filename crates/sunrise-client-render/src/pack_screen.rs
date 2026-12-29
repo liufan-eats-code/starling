@@ -1856,20 +1856,20 @@ mod catalog_button_tests {
         let info = |data, folder: &str| phone_drop_info(data, Some(Path::new(folder)));
         assert_eq!(
             info(false, "/storage/emulated/0/Starling"),
-            "Put packs in Starling/resourcepacks"
+            "把资源包放进 Starling/resourcepacks"
         );
         assert_eq!(
             info(false, "/storage/emulated/0/StarlingPreview"),
-            "Put packs in StarlingPreview/resourcepacks"
+            "把资源包放进 StarlingPreview/resourcepacks"
         );
         assert_eq!(
             info(true, "/storage/emulated/0/StarlingPreview"),
-            "Put data packs in StarlingPreview/datapacks, mods in StarlingPreview/sunrise-mods"
+            "把数据包放进 StarlingPreview/datapacks，模组放进 StarlingPreview/sunrise-mods"
         );
         // Another user's storage: the whole path, the root isn't what a file manager opens on.
         assert_eq!(
             info(false, "/storage/emulated/10/Starling"),
-            "Put packs in /storage/emulated/10/Starling/resourcepacks"
+            "把资源包放进 /storage/emulated/10/Starling/resourcepacks"
         );
     }
 

@@ -13,7 +13,7 @@ pub(super) fn resolution_value(s: &Settings) -> String {
         profile == crate::graphics::AUTO_PROFILE && !crate::graphics::light_shader_pack(&pack)
     }) && scale > limit;
     if limited {
-        format!("{limit}% (Auto)")
+        format!("{limit}%（自动）")
     } else {
         format!("{scale}%")
     }

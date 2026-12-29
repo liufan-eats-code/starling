@@ -26,7 +26,19 @@ impl ClientGame<'_> {
                 &[Text::literal(port.to_string())],
             ),
         );
+        self.ipv6_hints(lp, port);
         Ok(())
+    }
+
+    /// 汉化版联机：双栈监听下给出公网 IPv6 直连地址（可点复制，第一条自动复制）。
+    pub(in crate::game) fn ipv6_hints(&mut self, lp: &mut crate::game::ClientTurn, port: u16) {
+        for line in lan::ipv6_hints(port) {
+            self.client_system_message(lp, line);
+        }
+        if let Some(first) = lan::ipv6_first_address(port) {
+            use sunrise_client::clipboard::Clipboard;
+            self.client.clipboard.0.set(&first);
+        }
     }
 
     pub(in crate::game) fn client_lan_close(

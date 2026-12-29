@@ -67,7 +67,7 @@ pub fn install(
     if installed(runtime, dir) {
         return Ok(());
     }
-    let parent = dir.parent().ok_or("the runtime's folder has no parent")?;
+    let parent = dir.parent().ok_or("运行时所在文件夹没有上级目录")?;
     std::fs::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
     let archive = dir.with_extension("tar.xz");
     fetch(runtime, &archive, progress, cancelled)?;
@@ -94,7 +94,7 @@ fn fetch_once(
     progress: &dyn Fn(u64, u64),
     cancelled: &dyn Fn() -> bool,
 ) -> Result<(), Failure> {
-    const NAME: &str = "the Java runtime";
+    const NAME: &str = "Java 运行时";
     let response = crate::files::agent()
         .get(runtime.url)
         .call()
@@ -102,14 +102,14 @@ fn fetch_once(
             ureq::Error::Status(code, _) => {
                 if crate::files::may_pass(code) {
                     Failure::Again(format!(
-                        "GitHub refused {NAME} ({code}). Try again in a few minutes."
+                        "GitHub 拒绝了 {NAME}（{code}）。请过几分钟后重试。"
                     ))
                 } else {
-                    Failure::Final(format!("GitHub refused {NAME} ({code})."))
+                    Failure::Final(format!("GitHub 拒绝了 {NAME}（{code}）。"))
                 }
             }
             ureq::Error::Transport(t) => Failure::Again(format!(
-                "Could not download {NAME} ({}). Check your internet connection.",
+                "无法下载 {NAME}（{}）。请检查网络连接。",
                 crate::transport_detail(&t)
             )),
         })?;
@@ -127,11 +127,11 @@ fn fetch_once(
         if cancelled() {
             drop(file);
             let _ = std::fs::remove_file(&part);
-            return Err(Failure::Final("Stopped.".into()));
+            return Err(Failure::Final("已停止。".into()));
         }
         let n = reader
             .read(&mut buffer)
-            .map_err(|_| Failure::Again(format!("The download of {NAME} was cut off.")))?;
+            .map_err(|_| Failure::Again(format!("{NAME} 的下载中断了。")))?;
         if n == 0 {
             break;
         }
@@ -148,9 +148,7 @@ fn fetch_once(
     // Short: cut off on the way, worth another try. Whole but another file: never.
     if fetched < runtime.size {
         let _ = std::fs::remove_file(&part);
-        return Err(Failure::Again(format!(
-            "The download of {NAME} was cut off."
-        )));
+        return Err(Failure::Again(format!("{NAME} 的下载中断了。")));
     }
     let digest: String = hasher
         .finalize()
@@ -160,7 +158,7 @@ fn fetch_once(
     if fetched != runtime.size || digest != runtime.sha256 {
         let _ = std::fs::remove_file(&part);
         return Err(Failure::Final(format!(
-            "{NAME} is not the file Starling expects (its hash differs)."
+            "{NAME} 不是 Starling 预期的文件（哈希不一致）。"
         )));
     }
     std::fs::rename(&part, path).map_err(|e| disk(format!("{}: {e}", path.display())))
@@ -188,7 +186,7 @@ pub fn unpack(archive: &Path, dir: &Path) -> Result<(), String> {
                 std::fs::File::create(&tar).map_err(|e| format!("{}: {e}", tar.display()))?,
             );
             lzma_rs::xz_decompress(&mut input, &mut output)
-                .map_err(|e| format!("The Java runtime's archive is damaged: {e}"))?;
+                .map_err(|e| format!("Java 运行时的压缩包已损坏：{e}"))?;
             output.flush().map_err(|e| e.to_string())?;
         }
         let file = std::fs::File::open(&tar).map_err(|e| format!("{}: {e}", tar.display()))?;
@@ -201,7 +199,7 @@ pub fn unpack(archive: &Path, dir: &Path) -> Result<(), String> {
                 .any(|c| !matches!(c, Component::Normal(_) | Component::CurDir))
             {
                 return Err(format!(
-                    "The Java runtime's archive names {}",
+                    "Java 运行时的压缩包包含异常路径 {}",
                     path.display()
                 ));
             }
@@ -327,7 +325,7 @@ mod tests {
         let archive = dir.join("bad.tar.xz");
         std::fs::write(&archive, xz).unwrap();
         let err = unpack(&archive, &dir.join("jre")).unwrap_err();
-        assert!(err.contains("names"), "{err}");
+        assert!(err.contains("异常路径"), "{err}");
         assert!(!dir.join("escape").exists() && !dir.join("jre").exists());
         let _ = std::fs::remove_dir_all(&dir);
     }

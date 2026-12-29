@@ -60,7 +60,7 @@ public final class WorkService extends Service {
 
     private static String line() {
         synchronized (REASONS) {
-            String last = "Starling is working";
+            String last = "Starling 正在运行";
             for (String line : REASONS.values()) {
                 last = line;
             }
@@ -76,7 +76,7 @@ public final class WorkService extends Service {
                     (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
             if (manager != null) {
                 manager.createNotificationChannel(new NotificationChannel(
-                        CHANNEL, "Starling at work", NotificationManager.IMPORTANCE_LOW));
+                        CHANNEL, "Starling 运行中", NotificationManager.IMPORTANCE_LOW));
             }
             builder = new Notification.Builder(this, CHANNEL);
         } else {

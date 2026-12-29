@@ -30,9 +30,9 @@ pub(super) fn phone_drop_info(data: bool, folder: Option<&std::path::Path>) -> S
     let shown = folder.strip_prefix("/storage/emulated/0").unwrap_or(folder);
     let shown = shown.display();
     if data {
-        format!("Put data packs in {shown}/datapacks, mods in {shown}/sunrise-mods")
+        format!("把数据包放进 {shown}/datapacks，模组放进 {shown}/sunrise-mods")
     } else {
-        format!("Put packs in {shown}/resourcepacks")
+        format!("把资源包放进 {shown}/resourcepacks")
     }
 }
 
@@ -42,7 +42,7 @@ pub(super) const HALF_BUTTON: f32 = 73.0;
 
 /// Open Folder's label when it shares the slot with Catalog: the longer ones ("Open Pack Folder")
 /// don't fit half a button, and a label that doesn't fit scrolls.
-pub(crate) const SHORT_OPEN_FOLDER: &str = "Open Folder";
+pub(crate) const SHORT_OPEN_FOLDER: &str = "打开文件夹";
 
 /// The footer's first slot, at `x`: Open Folder's width and, when the page has a Catalog button,
 /// its x and width. Open Folder keeps the left half and Catalog takes the right.
@@ -64,7 +64,7 @@ impl PackScreen {
     pub(super) fn title(&self) -> Text {
         if self.data {
             // Starling: the world's content mods are chosen here too.
-            Text::literal("Select Mods and Data Packs")
+            Text::literal("选择模组与数据包")
         } else {
             self.title.clone()
         }

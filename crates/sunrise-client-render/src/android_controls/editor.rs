@@ -396,25 +396,21 @@ impl TouchControls {
             (
                 [0.365, 0.04, 0.14, 0.075],
                 format!(
-                    "Grid: {}",
+                    "网格：{}",
                     if self.settings.snap_to_grid {
-                        "On"
+                        "开"
                     } else {
-                        "Off"
+                        "关"
                     }
                 ),
                 self.settings.snap_to_grid,
             ),
             (
                 [0.515, 0.04, 0.22, 0.075],
-                format!("Profile: {}", self.settings.active_profile),
+                format!("档案：{}", self.settings.active_profile),
                 false,
             ),
-            (
-                [0.02, 0.13, 0.335, 0.075],
-                "Add buttons...".to_owned(),
-                false,
-            ),
+            ([0.02, 0.13, 0.335, 0.075], "添加按钮…".to_owned(), false),
         ] {
             plate(b, a, rect, &label, on);
         }
@@ -425,11 +421,11 @@ impl TouchControls {
         let (w, h) = (b.width, b.height);
         let text = rgba(245, 245, 245, 255);
         if let Some(selected) = e.selected {
-            plate(b, a, [0.32, 0.88, 0.36, 0.07], "Remove button", false);
+            plate(b, a, [0.32, 0.88, 0.36, 0.07], "删除按钮", false);
             let p = self.placement(selected);
             plate(b, a, [0.32, 0.46, 0.115, 0.06], "PassThru", p.passthrough);
-            plate(b, a, [0.442, 0.46, 0.115, 0.06], "Toggle", p.toggleable);
-            plate(b, a, [0.565, 0.46, 0.115, 0.06], "Swipe", p.swipeable);
+            plate(b, a, [0.442, 0.46, 0.115, 0.06], "切换", p.toggleable);
+            plate(b, a, [0.565, 0.46, 0.115, 0.06], "滑动", p.swipeable);
             plate(
                 b,
                 a,
@@ -452,9 +448,9 @@ impl TouchControls {
                     a,
                     [0.32, 0.61, 0.36, 0.06],
                     if e.apply_all {
-                        "Apply to all: On"
+                        "应用到全部：开"
                     } else {
-                        "Apply to all: Off"
+                        "应用到全部：关"
                     },
                     e.apply_all,
                 );
@@ -518,7 +514,7 @@ impl TouchControls {
         if e.error.is_some() {
             b.text(
                 a,
-                "Save failed. Retry Done.",
+                "保存失败，请重试完成。",
                 w * 0.33,
                 h * 0.88,
                 rgba(255, 120, 120, 255),
@@ -858,7 +854,7 @@ impl TouchControls {
             }
             e.key_picker = false;
             e.picker_step = PickerStep::None;
-            e.status_msg = Some(format!("Captured key '{lbl}'."));
+            e.status_msg = Some(format!("已捕获按键「{lbl}」。"));
             let _ = self.settings.save();
             true
         } else {
@@ -868,7 +864,7 @@ impl TouchControls {
     fn draw_custom_editor(&self, b: &mut HudBatch, a: &HudAtlas, e: &Editor) {
         let (w, h) = (b.width, b.height);
         if e.palette {
-            plate(b, a, [0.22, 0.84, 0.56, 0.07], "Create button...", false);
+            plate(b, a, [0.22, 0.84, 0.56, 0.07], "创建按钮…", false);
         }
         if let Some(i) = e.selected_custom
             && let Some(btn) = self.settings.custom_buttons.get(i)
@@ -877,13 +873,13 @@ impl TouchControls {
         {
             let p = btn.layouts[self.settings.mode.index()];
             plate(b, a, [0.32, 0.46, 0.115, 0.06], "PassThru", p.passthrough);
-            plate(b, a, [0.442, 0.46, 0.115, 0.06], "Toggle", p.toggleable);
-            plate(b, a, [0.565, 0.46, 0.115, 0.06], "Swipe", p.swipeable);
+            plate(b, a, [0.442, 0.46, 0.115, 0.06], "切换", p.toggleable);
+            plate(b, a, [0.565, 0.46, 0.115, 0.06], "滑动", p.swipeable);
             plate(
                 b,
                 a,
                 [0.32, 0.54, 0.36, 0.07],
-                &format!("Action: {}", btn.label()),
+                &format!("动作：{}", btn.label()),
                 false,
             );
             plate(
@@ -894,7 +890,7 @@ impl TouchControls {
                 e.option == Some(1),
             );
             plate(b, a, [0.51, 0.79, 0.17, 0.07], "Size", e.option == Some(0));
-            plate(b, a, [0.32, 0.88, 0.36, 0.07], "Remove button", false);
+            plate(b, a, [0.32, 0.88, 0.36, 0.07], "删除按钮", false);
             if let Some(option) = e.option {
                 let value = if option == 0 {
                     (p.size - 0.045) / 0.405
@@ -953,8 +949,8 @@ impl TouchControls {
                 h * 0.81,
                 rgba(15, 15, 15, 250),
             );
-            plate(b, a, [0.15, 0.16, 0.33, 0.06], "Game action", !e.raw_keys);
-            plate(b, a, [0.52, 0.16, 0.33, 0.06], "Keyboard key", e.raw_keys);
+            plate(b, a, [0.15, 0.16, 0.33, 0.06], "游戏动作", !e.raw_keys);
+            plate(b, a, [0.52, 0.16, 0.33, 0.06], "键盘按键", e.raw_keys);
             for (i, (_, label)) in super::custom::choices(e.raw_keys)
                 .iter()
                 .skip(e.key_page * 8)

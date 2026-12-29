@@ -599,12 +599,10 @@ impl Loading {
                         // The loader sends `Done` before it returns: it panicked.
                         let reason = match self.handle.take().map(JoinHandle::join) {
                             Some(Err(payload)) => panic_text(payload.as_ref()).to_owned(),
-                            Some(Ok(())) => "it returned without a result".into(),
-                            None => "no loader thread was running".into(),
+                            Some(Ok(())) => "它返回时没有结果".into(),
+                            None => "没有正在运行的加载线程".into(),
                         };
-                        return Err(
-                            format!("resource loader stopped before finishing: {reason}").into(),
-                        );
+                        return Err(format!("资源加载器未完成便停止：{reason}").into());
                     }
                 }
             }
@@ -1814,9 +1812,9 @@ impl Loading {
         self.loaded = None;
         self.delivered = false;
         if let Some(handle) = self.handle.take() {
-            handle.join().map_err(|payload| {
-                format!("resource loader panicked: {}", panic_text(payload.as_ref()))
-            })?;
+            handle
+                .join()
+                .map_err(|payload| format!("资源加载器崩溃：{}", panic_text(payload.as_ref())))?;
         }
         self.progress = Progress::new();
         let options = self.options.as_ref().ok_or("loading already finished")?;

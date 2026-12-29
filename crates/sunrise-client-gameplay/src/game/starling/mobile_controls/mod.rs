@@ -14,6 +14,7 @@ use sunrise_gameplay_common::game::held_items::HeldItemsGameExt1 as _;
 use sunrise_gameplay_common::game::pick_ray::PickRayGameExt1 as _;
 use winit::event::{Touch, TouchPhase};
 mod mobile_platform;
+mod terracotta_jni;
 
 #[derive(Default)]
 pub(super) struct MobileControls {
@@ -260,6 +261,8 @@ impl crate::game::ClientGame<'_> {
             return;
         }
         self.client.mobile.loaded = true;
+        // 内置陶瓦联机：把 JNI 桥注册给 sunrise_client::terracotta 状态层。
+        terracotta_jni::register();
         self.input_used(lp, self.client.input_mode);
         if let Some(w) = &self.client.window.0 {
             sunrise_client::android_control_theme::set_android_dpi(w.scale_factor() as f32);
@@ -2019,9 +2022,12 @@ impl crate::game::ClientGame<'_> {
                     // Logs are private to the app; the SAF provider shares the Reports
                     // folder the diagnostics exporter writes into.
                     if !mobile_platform::open_documents("reports") {
-                        self.client_system_message(lp, sunrise_client::text::Text::literal(
-                            "Could not open Reports. Logs are in the game folder's logs/ directory.",
-                        ));
+                        self.client_system_message(
+                            lp,
+                            sunrise_client::text::Text::literal(
+                                "无法打开报告，日志在游戏文件夹的 logs/ 目录中。",
+                            ),
+                        );
                     }
                 }
                 InGameMenuAction::EditPresetField(description) => {
@@ -2090,6 +2096,67 @@ impl crate::game::ClientGame<'_> {
                 InGameMenuAction::SendCustomInput(token) => {
                     self.android_sync_pointer(lp);
                     self.android_custom_token_tap(lp, &token);
+                }
+                // 联机页（陶瓦联机）：状态与 JNI 在 sunrise_client::terracotta，
+                // 剪贴板走 platform 钩子（android.rs 注册的 activity 剪贴板）。
+                InGameMenuAction::TerracottaCreate => {
+                    sunrise_client::terracotta::start_host();
+                    self.client.mobile.ui.terra_notice =
+                        Some("正在创建房间，首次会弹出 VPN 授权…".into());
+                }
+                InGameMenuAction::TerracottaJoin(room) => {
+                    self.client.mobile.ui.terra_notice =
+                        Some(if sunrise_client::terracotta::start_guest(&room) {
+                            "正在加入房间，首次会弹出 VPN 授权…".into()
+                        } else {
+                            "加入失败：房间号格式不对，或联机不在待机状态".into()
+                        });
+                }
+                InGameMenuAction::TerracottaStop => {
+                    sunrise_client::terracotta::stop();
+                    self.client.mobile.ui.terra_notice = Some("已停止联机".into());
+                }
+                InGameMenuAction::TerracottaCopyRoom => {
+                    let room = sunrise_client::terracotta::snapshot().room;
+                    self.client.mobile.ui.terra_notice = Some(match room {
+                        Some(room)
+                            if sunrise_client::platform::clipboard_set(&room) == Some(true) =>
+                        {
+                            "房间号已复制，发给朋友吧".into()
+                        }
+                        _ => "复制失败：还没有房间号".into(),
+                    });
+                }
+                InGameMenuAction::TerracottaCopyUrl => {
+                    let url = sunrise_client::terracotta::snapshot().url;
+                    self.client.mobile.ui.terra_notice = Some(match url {
+                        Some(url)
+                            if sunrise_client::platform::clipboard_set(&url) == Some(true) =>
+                        {
+                            "直连地址已复制".into()
+                        }
+                        _ => "复制失败：还没有直连地址".into(),
+                    });
+                }
+                InGameMenuAction::TerracottaPasteRoom => {
+                    let pasted = sunrise_client::platform::clipboard_get()
+                        .flatten()
+                        .and_then(|text| sunrise_client::terracotta::normalize_room_code(&text));
+                    match pasted {
+                        Some(room) => {
+                            self.client.mobile.ui.terra_room_input = room;
+                            self.client.mobile.ui.terra_notice =
+                                Some("已粘贴房间号，点「加入这个房间」".into());
+                        }
+                        None => {
+                            self.client.mobile.ui.terra_notice =
+                                Some("剪贴板里没有房间号（应为 U/XXXX-XXXX-XXXX-XXXX）".into());
+                        }
+                    }
+                }
+                InGameMenuAction::TerracottaClearRoom => {
+                    self.client.mobile.ui.terra_room_input.clear();
+                    self.client.mobile.ui.terra_notice = None;
                 }
             }
             // Hub actions edit the live controls while Options edits its copy.

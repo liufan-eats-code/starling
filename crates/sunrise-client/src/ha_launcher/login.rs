@@ -234,18 +234,21 @@ impl Login {
     pub fn copy_code(&mut self) {
         if let Some(SignInState::Code(code)) = &self.state {
             self.message = if crate::ha_launcher::platform::copy_login_code(&code.user_code) {
-                "Code copied. Paste it on the Microsoft page.".into()
+                "代码已复制，请粘贴到 Microsoft 页面。".into()
             } else {
-                "Could not copy the code. Try again.".into()
+                "无法复制代码，请重试。".into()
             };
         }
     }
-    /// Microsoft's page, as the game's own sign-in opens it: the plain verification link, with the
-    /// code copied to paste there. With the code in the link (`?otc=`, Horizon Android's way)
-    /// login.live.com refused Starling's app as "a first party application" (28/11).
+    /// Microsoft's page with the code and the client_id in the link: the legacy MSA page needs
+    /// the client_id beside the code, or approval ends in invalid_request;
+    /// `starling_account::device_login_url` builds that link.
     pub fn open_link(&mut self) {
         if let Some(SignInState::Code(code)) = &self.state {
-            let url = code.verification_uri.clone();
+            let url = match account::client_id() {
+                Some(client_id) => starling_account::device_login_url(&code.user_code, &client_id),
+                None => code.verification_uri.clone(),
+            };
             self.copy_code();
             if let Err(e) = crate::ha_launcher::platform::open_login_url(&url) {
                 self.message = e;

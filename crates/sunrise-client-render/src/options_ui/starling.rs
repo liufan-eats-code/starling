@@ -22,13 +22,13 @@ pub(crate) fn shader_folder_note() -> String {
         .join("shaderpacks");
     if cfg!(target_os = "android") {
         if crate::logging::game_home() == crate::logging::private_home() {
-            return "In the app's own files: Open Pack Folder to reach them".into();
+            return "位于应用私有文件中：用「打开资源包文件夹」访问".into();
         }
         if let Ok(shared) = dir.strip_prefix("/storage/emulated/0") {
-            return format!("Folder: {}", shared.display());
+            return format!("文件夹：{}", shared.display());
         }
     }
-    clipped(&format!("Folder: {}", dir.display()), 52)
+    clipped(&format!("文件夹：{}", dir.display()), 52)
 }
 
 /// Android's own rows. A constant: horizon-mixins only reads `format!`, `matches!` and `vec!` in
@@ -1207,7 +1207,7 @@ impl OptionsUi {
             return;
         }
         page.warning = Some(format!(
-            "Not a name: 3 to 16 letters, digits or _ ({} kept)",
+            "名称无效：3–16 个字母、数字或 _（保留 {}）",
             page.saved
         ));
         page.name.set_value(&page.saved);

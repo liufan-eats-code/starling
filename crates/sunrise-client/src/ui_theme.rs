@@ -27,7 +27,8 @@ pub fn preference(dir: &Path, key: &str) -> Option<String> {
     })
 }
 /// Set (or with None remove) one preference, keeping the others.
-pub(crate) fn set_preference(dir: &Path, key: &str, value: Option<&str>) {
+/// `pub`：安卓启动器（ha_launcher）在另一个 crate 里写中继设置。
+pub fn set_preference(dir: &Path, key: &str, value: Option<&str>) {
     let text = std::fs::read_to_string(dir.join("sunrise.txt")).unwrap_or_default();
     let mut lines: Vec<String> = text
         .lines()
@@ -697,6 +698,9 @@ impl<'a> Ui<'a> {
         size: f32,
         text: &str,
     ) -> f32 {
+        // 汉化：测量与绘制都走同一翻译，保证宽度与上屏一致。
+        // 放在 measure_at 公共实现里，直接调用它做点击布局的路径也一致。
+        let text = &crate::i18n_zh::tr_owned(text);
         let px = (size * density * 4.0).round() / 4.0;
         Self::layout(
             atlas,
@@ -722,6 +726,7 @@ impl<'a> Ui<'a> {
         color: u32,
         text: &str,
     ) -> f32 {
+        let text = &crate::i18n_zh::tr_owned(text);
         let px = (size * self.density * 4.0).round() / 4.0;
         let (x0, y0) = (self.px_x(x), self.px_y(y));
         let draw_line = if color >> 24 != 0 { Some(line) } else { None };
@@ -833,6 +838,8 @@ pub fn draw_boot_log(atlas: &HudAtlas, batch: &mut HudBatch, logs: &[String]) {
 /// The lines `text` wraps into at `max_w`, word-wise; a word wider than
 /// `max_w` on its own breaks at the edge.
 fn wrapping_lines(ui: &Ui, face: Face, size: f32, text: &str, max_w: f32) -> Vec<String> {
+    // 汉化：先整段翻译再折行，否则逐词折行后整句映射命不中。
+    let text = &crate::i18n_zh::tr_owned(text);
     let mut lines = Vec::new();
     let mut line = String::new();
     for word in text.split(' ') {

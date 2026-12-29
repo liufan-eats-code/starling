@@ -67,7 +67,7 @@ pub fn upload_skin(
         Err(ureq::Error::Status(..)) => return Err("starling.skin.error.service".into()),
         Err(ureq::Error::Transport(t)) => {
             return Err(format!(
-                "{UNREACHABLE}the Minecraft services ({}). Check your internet connection.",
+                "{UNREACHABLE}Minecraft 服务（{}）。请检查网络连接。",
                 transport_detail(&t)
             ));
         }

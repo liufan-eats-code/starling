@@ -833,6 +833,8 @@ impl<'a> Ui<'a> {
     }
 
     pub fn fit_text(&self, face: Face, size: f32, text: &str, width: f32) -> String {
+        // 汉化：先翻译再截断，截断后的中文在 text_line 里原样通过。
+        let text = &crate::i18n_zh::tr_owned(text);
         if text.is_empty() || width <= 0.0 {
             return String::new();
         }
@@ -1337,6 +1339,8 @@ impl<'a> Ui<'a> {
     // ---- text ----
     /// The advance of `text` in dp.
     pub fn measure(&self, face: Face, size: f32, text: &str) -> f32 {
+        // 汉化：测量与绘制都走同一翻译，保证宽度与上屏一致。
+        let text = &crate::i18n_zh::tr_owned(text);
         let px = (size * self.density * 4.0).round() / 4.0;
         with_cache(self.atlas, |c| {
             let font = c.fonts.face(face);
@@ -1367,6 +1371,7 @@ impl<'a> Ui<'a> {
         color: u32,
         text: &str,
     ) -> f32 {
+        let text = &crate::i18n_zh::tr_owned(text);
         let px = (size * self.density * 4.0).round() / 4.0;
         let real = color >> 24 != 0;
         let (x0, y0) = (self.px_x(x), self.px_y(y));
@@ -2057,6 +2062,8 @@ pub fn draw_boot_log(atlas: &HudAtlas, batch: &mut HudBatch, logs: &[String]) {
 /// The lines `text` wraps into at `max_w`, word-wise; a word wider than
 /// `max_w` on its own breaks at the edge.
 fn wrapping_lines(ui: &Ui, face: Face, size: f32, text: &str, max_w: f32) -> Vec<String> {
+    // 汉化：先整段翻译再折行，否则逐词折行后整句映射命不中。
+    let text = &crate::i18n_zh::tr_owned(text);
     let mut lines = Vec::new();
     let mut line = String::new();
     for word in text.split(' ') {

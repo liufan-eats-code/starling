@@ -2064,6 +2064,11 @@ impl crate::game::ClientGame<'_> {
                         }
                     };
                     self.send_publish_message(lp, message);
+                    if w.lan
+                        && let Some(port) = published_port
+                    {
+                        self.ipv6_hints(lp, port);
+                    }
                 }
             }
         }

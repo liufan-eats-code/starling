@@ -264,7 +264,7 @@ impl crate::game::ClientGame<'_> {
                 } else {
                     self.client
                         .imports
-                        .say_failed("No folder picker opened".into());
+                        .say_failed("未能打开文件夹选择器".into());
                 }
             }
             (Card::Sunrise(true), _) => {

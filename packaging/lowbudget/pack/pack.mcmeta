@@ -1,6 +1,16 @@
 {
   "pack": {
     "pack_format": 97,
-    "description": "Starling's low-budget skin"
+    "description": "Starling 简洁版界面（简体中文）"
+  },
+  "language": {
+    "zh_cn": {
+      "name": "简体中文",
+      "region": "CN"
+    },
+    "en_us": {
+      "name": "English",
+      "region": "US"
+    }
   }
 }

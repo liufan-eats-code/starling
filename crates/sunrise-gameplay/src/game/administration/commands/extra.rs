@@ -705,6 +705,11 @@ impl crate::game::ServerGame<'_> {
                 &[Text::translate("chat.square_brackets", &[link])],
             ),
         );
+        // 汉化版联机：同 lan_open，附 IPv6 直连地址（可点复制；服务端侧无剪贴板，
+        // 自动复制在客户端开房间路径做）。
+        for line in sunrise_sim::lan::ipv6_hints(port as u16) {
+            self.feedback(lp, line);
+        }
         Ok(port)
     }
     pub(in crate::game::server_side) fn cmd_unpublish(

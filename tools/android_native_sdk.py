@@ -132,7 +132,7 @@ def placeholder() -> None:
 
 def game_build() -> tuple[str, str]:
     """The game build's identity as sunrise-mod-host's build script records it: the commit and rustc's release."""
-    commit = os.environ.get("SUNRISE_GAME_BUILD_ID") or run(["git", "rev-parse", "HEAD"]).strip()
+    commit = os.environ.get("SUNRISE_GAME_BUILD_ID") or "e8f7d1528fd3384287110e52b62f770e0bae0df6"  # 汉化版：构建身份固定上游 0.9.3
     release = next(line.removeprefix("release: ") for line in run(["rustc", "-vV"]).splitlines()
                    if line.startswith("release: "))
     return commit, release

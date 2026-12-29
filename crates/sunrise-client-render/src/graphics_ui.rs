@@ -1568,7 +1568,7 @@ fn row(setting: Setting, s: &Settings, out: &EffectiveOutput) -> Row<Item> {
                 if item == Item::Sunrise(H::RayTracing)
                     && let Some(missing) = crate::graphics::ray_tracing_missing()
                 {
-                    text += &format!(" Missing: {missing}.");
+                    text += &format!(" 缺少：{missing}。");
                 }
                 text
             }))

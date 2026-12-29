@@ -1714,6 +1714,31 @@ impl Default for HealthRules {
     }
 }
 
+/// A block entity's fields kept beside its model ([`World::block_entity_extras`]).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct BlockEntityExtras {
+    pub source: Option<sunrise_core::nbt::Tag>,
+    pub pending_loot: Option<crate::chunk::PendingContainerLoot>,
+}
+
+impl BlockEntityExtras {
+    /// Capture the saved side fields without borrowing the block-entity map.
+    pub fn capture(chunks: &crate::chunk_map::ChunkMap, key: (i32, i32, i32)) -> Self {
+        let saved = chunks
+            .get(&(key.0 >> 4, key.2 >> 4))
+            .and_then(|chunk| chunk.saved.as_ref());
+        Self {
+            source: saved.and_then(|s| {
+                s.block_entity_sources
+                    .iter()
+                    .find(|(p, _)| *p == key)
+                    .map(|(_, tag)| tag.clone())
+            }),
+            pending_loot: saved.and_then(|s| s.pending_loot.get(&key).cloned()),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::{DirtySections, Weather, WeatherParams, World};
@@ -2157,31 +2182,6 @@ mod tests {
                 expected,
                 "mismatch at ({x}, {y}, {z})"
             );
-        }
-    }
-}
-
-/// A block entity's fields kept beside its model ([`World::block_entity_extras`]).
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct BlockEntityExtras {
-    pub source: Option<sunrise_core::nbt::Tag>,
-    pub pending_loot: Option<crate::chunk::PendingContainerLoot>,
-}
-
-impl BlockEntityExtras {
-    /// Capture the saved side fields without borrowing the block-entity map.
-    pub fn capture(chunks: &crate::chunk_map::ChunkMap, key: (i32, i32, i32)) -> Self {
-        let saved = chunks
-            .get(&(key.0 >> 4, key.2 >> 4))
-            .and_then(|chunk| chunk.saved.as_ref());
-        Self {
-            source: saved.and_then(|s| {
-                s.block_entity_sources
-                    .iter()
-                    .find(|(p, _)| *p == key)
-                    .map(|(_, tag)| tag.clone())
-            }),
-            pending_loot: saved.and_then(|s| s.pending_loot.get(&key).cloned()),
         }
     }
 }

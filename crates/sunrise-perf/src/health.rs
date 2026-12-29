@@ -99,7 +99,7 @@ pub fn live(capture: &Capture, side: Side) -> Vec<&HealthSample> {
 
 pub fn mean(values: impl Iterator<Item = f64>) -> Option<f64> {
     let (sum, n) = values.fold((0.0, 0u32), |(s, n), v| (s + v, n + 1));
-    (n > 0).then(|| sum / f64::from(n))
+    (n > 0).then_some(sum / f64::from(n))
 }
 
 pub fn max(values: impl Iterator<Item = f64>) -> Option<f64> {
@@ -176,7 +176,7 @@ impl Series {
             covered.extend(taken);
             covered = merge(covered);
         }
-        (length > 0.0 && length >= min_covered).then(|| weighted / length)
+        (length > 0.0 && length >= min_covered).then_some(weighted / length)
     }
 }
 

@@ -196,7 +196,7 @@ impl Default for Settings {
             toggle_crouch: false,
             toggle_sprint: false,
             auto_jump: false,
-            language: "en_us".into(),
+            language: "zh_cn".into(),
             force_unicode: false,
             japanese_glyphs: false,
             chat_visibility: 0,
@@ -341,7 +341,7 @@ impl Settings {
             .map(crate::gamepad::PadSettings::load)
             .unwrap_or_default();
         let keypad = crate::keypad::Settings::load(&path.with_file_name("sunrise-keypad.json"));
-        let settings = match fs::read(path) {
+        let mut settings = match fs::read(path) {
             Ok(bytes) => {
                 let text = String::from_utf8_lossy(&bytes);
                 Self {
@@ -362,6 +362,16 @@ impl Settings {
                 ..Self::default()
             },
         };
+        // 汉化版：首次运行把默认语言迁到简体中文；之后玩家自己选的语言（包括英语）保留。
+        if let Some(dir) = path.parent() {
+            let marker = dir.join(".starling-lang-zh-v1");
+            if !marker.exists() {
+                if settings.language == "en_us" {
+                    settings.language = "zh_cn".into();
+                }
+                let _ = fs::write(&marker, "zh_cn\n");
+            }
+        }
         // The loaded set is the active one: `keybind` text components show its keys.
         settings.keys.sync_action_bindings();
         // `Options.load`: `sharePresence` decides what the friends service posts.

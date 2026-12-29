@@ -58,43 +58,34 @@ impl fmt::Display for JoinError {
             Self::BadCode(e) => write!(f, "{e}"),
             Self::NeedsRelay => write!(
                 f,
-                "This short code works through your friend's relay: add the relay's address under Join a friend, or ask for the full code."
+                "这个短代码需要通过你朋友的中继使用：请在「加入朋友」下添加中继地址，或向朋友索要完整代码。"
             ),
             Self::NotReachable => write!(
                 f,
-                "Couldn't reach your friend's game. Ask them to read the note under their code: they may need UPnP on their router, a forwarded port, a relay or a VPN."
+                "无法连接你朋友的游戏。请让他们查看其代码下方的说明：他们可能需要在路由器上开启 UPnP、转发端口，或使用中继/VPN。"
             ),
-            Self::Unreachable(e) => write!(f, "Couldn't reach the relay ({e})."),
+            Self::Unreachable(e) => write!(f, "无法连接中继（{e}）。"),
             Self::UnknownCode => write!(
                 f,
-                "No world uses this code. Check it, or ask your friend for a new one."
+                "没有世界在使用这个代码。请检查代码，或向朋友索要新代码。"
             ),
-            Self::Ended => write!(
-                f,
-                "This invite has ended: your friend stopped sharing or left the world."
-            ),
+            Self::Ended => write!(f, "此邀请已结束：你的朋友已停止共享或已离开世界。"),
             Self::VersionMismatch {
                 host: Some(v),
                 mine,
             } => {
-                write!(f, "Your friend plays Minecraft {v}; you have {mine}.")
+                write!(f, "你的朋友在玩 Minecraft {v}；你的版本是 {mine}。")
             }
             Self::VersionMismatch { host: None, mine } => {
-                write!(
-                    f,
-                    "Your friend plays another version of Minecraft than {mine}."
-                )
+                write!(f, "你的朋友所玩的 Minecraft 版本与你的 {mine} 不同。")
             }
-            Self::HostUnreachable => write!(f, "Your friend's game didn't answer."),
-            Self::Full => write!(
-                f,
-                "Your friend's world is full, or the invite service is busy. Try again in a moment."
-            ),
+            Self::HostUnreachable => write!(f, "你朋友的游戏没有响应。"),
+            Self::Full => write!(f, "你朋友的世界已满，或邀请服务繁忙。请稍后重试。"),
             Self::RateLimited => {
-                write!(f, "Too many attempts. Wait a few minutes, then try again.")
+                write!(f, "尝试次数过多。请等几分钟后重试。")
             }
-            Self::WrongCode => write!(f, "The code doesn't match. Check the last four characters."),
-            Self::Failed(e) => write!(f, "Couldn't connect to your friend ({e})."),
+            Self::WrongCode => write!(f, "代码不匹配。请检查最后四个字符。"),
+            Self::Failed(e) => write!(f, "无法连接到你的朋友（{e}）。"),
         }
     }
 }

@@ -67,8 +67,7 @@ final class NativeMods {
             // None counted.
         }
         if (count >= TRIES) {
-            setAside(dir, "The build with native mods closed twice before it showed, so "
-                    + "Starling started without it.");
+            setAside(dir, "带原生模组的构建两次都在显示前关闭，Starling 已在不加载它的情况下启动。");
             return null;
         }
         write(starts, Integer.toString(count + 1));
@@ -134,8 +133,8 @@ final class NativeMods {
 
     /** The build could not be loaded: set aside, saying why. */
     static void failed(Context context, String why) {
-        setAside(dir(context), "The build with native mods could not be loaded (" + why
-                + "), so Starling started without it.");
+        setAside(dir(context), "无法加载带原生模组的构建（" + why
+                + "），Starling 已在不加载它的情况下启动。");
     }
 
     /**

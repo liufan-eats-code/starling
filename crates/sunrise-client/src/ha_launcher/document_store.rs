@@ -72,17 +72,17 @@ fn resolve(home: &Path, id: &str) -> io::Result<PathBuf> {
             home.join("profiles").join(format!("profile-{profile}"))
         };
         let (folder, label) = match parts.next() {
-            Some("mods") => ("sunrise-mods", "Mods"),
-            Some("packs") => ("resourcepacks", "Resource Packs"),
-            Some("shaders") => ("shaderpacks", "Shader Packs"),
-            Some("worlds") => ("saves", "Worlds"),
-            Some("configuration") => ("", "Configuration"),
+            Some("mods") => ("sunrise-mods", "模组"),
+            Some("packs") => ("resourcepacks", "资源包"),
+            Some("shaders") => ("shaderpacks", "光影包"),
+            Some("worlds") => ("saves", "世界"),
+            Some("configuration") => ("", "配置"),
             _ => return Err(invalid()),
         };
         (root.join(folder), label)
     };
     let tail: Vec<_> = parts.collect();
-    let configuration = label == "Configuration";
+    let configuration = label == "配置";
     if configuration && !tail.is_empty() && (tail.len() != 1 || !CONFIG_FILES.contains(&tail[0])) {
         return Err(invalid());
     }

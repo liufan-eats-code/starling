@@ -153,9 +153,7 @@ impl crate::game::ClientGame<'_> {
             .as_ref()
             .and_then(|(_, worker)| match worker.try_recv() {
                 Ok(result) => Some(result),
-                Err(mpsc::TryRecvError::Disconnected) => {
-                    Some(Err("Could not load account capes".into()))
-                }
+                Err(mpsc::TryRecvError::Disconnected) => Some(Err("无法加载账户披风".into())),
                 Err(mpsc::TryRecvError::Empty) => None,
             })
         {
@@ -274,10 +272,10 @@ impl crate::game::ClientGame<'_> {
         self.client.chat_ui.options.layout_changed();
         std::thread::spawn(move || {
             let result = (|| {
-                let (account, secrets) = session::selected_session("")?
-                    .ok_or("Sign in to Microsoft to manage account capes.")?;
+                let (account, secrets) =
+                    session::selected_session("")?.ok_or("登录 Microsoft 以管理账户披风。")?;
                 if account.provider != Provider::Microsoft || Some(account.key()) != key {
-                    return Err("The playing Microsoft account changed.".into());
+                    return Err("当前游玩的 Microsoft 账户已变更。".into());
                 }
                 if let Some(id) = &change {
                     cloud::activate_cape(&account, &secrets, id.as_deref())?;
@@ -532,6 +530,6 @@ impl crate::game::ClientGame<'_> {
     fn decode_cape(path: &std::path::Path) -> Result<Vec<u8>, String> {
         let image = skins::read_cape(&skins::read_file(path)?)?;
         sunrise_client::skins::process_cape(image.width(), image.height(), image.as_raw())
-            .ok_or_else(|| "Could not read this cape".into())
+            .ok_or_else(|| "无法读取此披风".into())
     }
 }

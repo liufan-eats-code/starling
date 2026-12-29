@@ -34,12 +34,10 @@ pub fn is_valid_choice(name: &str) -> bool {
 /// [`is_valid_choice`].
 pub fn choose(dir: &Path, name: &str) -> Result<(), String> {
     if !is_valid_choice(name) {
-        return Err(format!(
-            "\"{name}\" is not a name: 3 to 16 letters, digits or _"
-        ));
+        return Err(format!("「{name}」不是有效名称：3–16 个字母、数字或 _"));
     }
     set_values(dir, &[(NAME, Some(name)), (CHOSEN, Some("true"))])
-        .map_err(|e| format!("could not keep the name: {e}"))
+        .map_err(|e| format!("无法保存名称：{e}"))
 }
 
 /// The name the player chose, if they chose one.

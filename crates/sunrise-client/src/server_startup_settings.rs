@@ -203,7 +203,7 @@ mod tests {
         assert_eq!(aborted.entity_distance, 2.0);
         assert_eq!(aborted.render_distance, 12);
         assert!(!aborted.operator_items_tab);
-        assert_eq!(aborted.language, "en_us");
+        assert_eq!(aborted.language, "zh_cn");
 
         let (bare_cr, _) = load_options(Some(
             "version:5023\rrenderDistance:18\rsimulationDistance:9\rmainHand:\"left\"\rautoJump:true\r",

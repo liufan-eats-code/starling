@@ -10403,7 +10403,7 @@ mod tests {
         let events = ui.back(&mut s);
         assert!(events.contains(&Event::Language("de_de".into())));
         assert!(events.contains(&Event::Close));
-        assert_eq!(s.language, "en_us", "the publisher commits the setting");
+        assert_eq!(s.language, "zh_cn", "the publisher commits the setting");
     }
 
     /// Every setting a player reaches, from the Options screen through every button that opens
